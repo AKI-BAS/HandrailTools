@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HandrailTools · Designer preview</title>
+<style>
+:root { --bg:#E8E9EB; --ink:#111214; --muted:#7D838A; --line:#C4C8CD; --acc:#E0623A; --paper:#F4F4F5; }
+* { box-sizing:border-box; }
+html,body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+.mono { font-family: Consolas, "JetBrains Mono", Menlo, monospace; }
+button { font:inherit; color:var(--ink); cursor:pointer; }
+header { display:flex; align-items:center; gap:18px; padding:16px 24px; flex-wrap:wrap; }
+.logo { display:flex; align-items:center; gap:10px; }
+.logo svg { width:26px; height:26px; }
+.logo b { font:900 24px/1 "Arial Black", Arial, sans-serif; letter-spacing:.01em; display:block; }
+.logo span { font-size:11px; }
+.namebox { flex:1; display:flex; justify-content:center; align-items:center; gap:10px; min-width:220px; }
+.namebox input { font-size:15px; border:0; border-bottom:1px solid var(--line); background:transparent; padding:3px 0; width:260px; max-width:60vw; }
+.actions { display:flex; gap:8px; flex-wrap:wrap; }
+.ghost { border:1px solid var(--ink); background:transparent; padding:9px 14px; }
+.ghost:hover, .chip:hover { background:#D9DCDF; }
+.primary { border:0; background:var(--acc); padding:10px 20px; font-weight:600; }
+.primary:hover { background:#EB7A55; }
+.primary:disabled { background:var(--line); cursor:default; }
+main { display:grid; grid-template-columns:210px 1fr 300px; gap:22px; padding:0 24px 22px; }
+main > section { min-width:0; }
+.label { color:var(--muted); font-size:11px; margin:0 0 6px; }
+.list div { padding:8px 12px; cursor:pointer; }
+.list div:hover { background:#D9DCDF; }
+.list div.on { background:var(--acc); font-weight:600; }
+#parts div { font-family: Consolas, Menlo, monospace; font-size:12px; }
+#summary { color:var(--muted); font-size:11px; margin-top:10px; }
+h2 { margin:0; font-size:20px; font-weight:600; }
+#hint { color:var(--muted); font-size:11px; margin-top:2px; }
+.toprow { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+.tabs button { border:1px solid var(--ink); background:var(--bg); padding:6px 12px; margin-left:6px; }
+.tabs button.on { background:var(--acc); }
+.chips { margin:10px 0 0; display:flex; flex-wrap:wrap; gap:6px; }
+.chip { border:1px solid var(--ink); background:var(--bg); padding:5px 10px; font-family:Consolas, Menlo, monospace; font-size:12px; }
+.chip.on { background:var(--acc); }
+.tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:8px 0; justify-content:space-between; }
+.tools .sf { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.tools .sf input { width:48px; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:right; }
+.drawwrap { position:relative; background:var(--paper); border:1px solid var(--line); height:430px; touch-action:none; }
+#draw { width:100%; height:100%; display:block; cursor:crosshair; }
+#cinfo { position:absolute; left:10px; top:8px; font-size:11px; pointer-events:none; }
+.drawhelp { position:absolute; right:10px; bottom:8px; font-size:11px; color:var(--muted); pointer-events:none; }
+#elev { width:100%; height:230px; display:block; margin-top:4px; }
+.fields .row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:8px 0; }
+.fields input[type=number] { width:70px; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:right; font:inherit; }
+.fields select { width:170px; font:inherit; background:#fff; border:1px solid var(--line); padding:3px; }
+.sw { display:flex; flex-wrap:wrap; gap:6px; }
+.sw i { width:34px; height:34px; border:1px solid var(--ink); cursor:pointer; display:block; }
+.sw i.on { border:3px solid var(--acc); }
+#info { white-space:pre; font-size:12px; line-height:18px; }
+#status { color:#B3261E; margin-top:10px; white-space:pre-wrap; }
+/* welcome */
+#welcome { position:fixed; inset:0; background:var(--bg); z-index:10; overflow:auto; display:grid; grid-template-columns:1fr 430px; gap:20px; padding:24px 30px; }
+#welcome .art svg { width:100%; height:auto; max-height:calc(100vh - 120px); }
+#welcome h1 { font:900 34px/1 "Arial Black", Arial, sans-serif; margin:0; }
+.step { margin-bottom:16px; }
+.step b { font-family:Consolas, Menlo, monospace; font-size:13px; }
+.step b em { color:var(--acc); font-style:normal; margin-right:14px; }
+.step p { margin:3px 0 0 38px; line-height:18px; }
+@media (max-width: 980px) {
+  main { grid-template-columns:minmax(0,1fr); padding:0 14px 22px; }
+  header { padding:14px; }
+  .drawhelp { display:none; }
+  #welcome { grid-template-columns:1fr; }
+  .list#lib { display:flex; overflow-x:auto; }
+  #parts { display:flex; overflow-x:auto; white-space:nowrap; }
+  .list div { white-space:nowrap; }
+  .drawwrap { height:340px; }
+}
+</style>
+</head>
+<body>
+
+<div id="welcome">
+  <div>
+    <h1>HANDRAIL</h1><div class="mono" style="font-size:14px">HT-01 · HOW IT WORKS</div>
+    <div class="art">__WELCOME_SVG__</div>
+  </div>
+  <div style="padding-top:10px; display:flex; flex-direction:column;">
+    <div class="label mono">[ SIX STEPS ]</div>
+    <div class="step"><b><em>01</em>DRAW THE PROFILES</b><p>Pick a part on the left: top rail, infill, bottom rail. Start from a preset or draw on the grid. Click adds a point, drag moves it, right-click (or long-press) deletes it. Type exact sizes above the grid.</p></div>
+    <div class="step"><b><em>02</em>SHAPE THE FIXINGS</b><p>Posts &amp; plates and Wall brackets: draw the plate or rosette, then switch to Place bolts and click where each bolt goes. Side plates on the stringer or base plates on the tread.</p></div>
+    <div class="step"><b><em>03</em>PICK BOLT HEADS AND FINISHES</b><p>Hex, dome, countersunk, star, flower, or draw your own head. Give every part a material and a colour. The elevation updates as you go.</p></div>
+    <div class="step"><b><em>04</em>PLACE IN REVIT</b><p>Pick a stair, an existing Revit railing or model lines. Every piece becomes a Generic Model with HR_ parameters, a mark and its own material.</p></div>
+    <div class="step"><b><em>05</em>CHANGE IT</b><p>Select any piece and click Edit Railing to reopen its design. Flip Side turns plates and brackets to the other side.</p></div>
+    <div class="step"><b><em>06</em>EXPORT THE SPEC</b><p>Export Specs makes dimensioned sections, plate and bolt details, the elevation and a parts list with weights. Print it to PDF.</p></div>
+    <div style="flex:1"></div>
+    <button class="primary" style="padding:12px" onclick="document.getElementById('welcome').style.display='none'; redraw(true);">Start designing &nbsp;▶</button>
+    <p class="mono" style="color:var(--muted); font-size:11px">Browser preview of the pyRevit designer. Placing and spec export happen in Revit.</p>
+  </div>
+</div>
+
+<header>
+  <div class="logo"><svg viewBox="0 0 26 26"><polygon points="0,0 26,13 0,26" fill="#E0623A"/></svg>
+    <div><b>HANDRAIL</b><span class="mono">HT-01 · DESIGNER (PREVIEW)</span></div></div>
+  <div class="namebox"><span class="mono label" style="margin:0">DESIGN</span><input id="name"></div>
+  <div class="actions">
+    <button class="ghost" onclick="document.getElementById('welcome').style.display='grid'">? How it works</button>
+    <button class="ghost" onclick="exportJson()">Copy design JSON</button>
+    <button class="primary" id="primary" onclick="$('status').style.color='#111214'; $('status').textContent='In Revit this builds the railing on the stair, Revit railing or model lines you picked.'">Place in Revit &nbsp;▶</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="label mono">[ DESIGNS ]</div>
+    <div class="list" id="lib"></div>
+    <div class="label mono" style="margin-top:16px">[ PARTS ]</div>
+    <div class="list" id="parts"></div>
+    <div id="summary" class="mono"></div>
+  </section>
+
+  <section>
+    <div class="toprow"><div><h2 id="title"></h2><div id="hint" class="mono"></div></div><div class="tabs" id="tabs"></div></div>
+    <div class="chips" id="presets"></div>
+    <div class="tools">
+      <div class="sf mono" id="shapefields"></div>
+      <div class="sf">
+        <span id="modes"><label><input type="radio" name="mode" value="outline" checked> Edit outline</label>
+        <label><input type="radio" name="mode" value="bolts"> Place bolts</label></span>
+        <span class="mono label" style="margin:0 0 0 10px">SNAP</span>
+        <select id="snap"><option>1</option><option selected>2</option><option>5</option><option>10</option></select>
+      </div>
+    </div>
+    <div class="drawwrap"><svg id="draw"></svg><div id="cinfo" class="mono"></div>
+      <div class="drawhelp mono">click: add · drag: move · right-click: delete</div></div>
+    <div class="label mono" style="margin-top:14px">[ ELEVATION · TYPICAL FLIGHT ]</div>
+    <svg id="elev"></svg>
+  </section>
+
+  <section>
+    <div class="label mono">[ SETTINGS ]</div>
+    <div class="fields" id="fields"></div>
+    <div class="label mono" id="swlabel" style="margin-top:16px">[ FINISH ]</div>
+    <div class="sw" id="swatches"></div>
+    <div class="label mono" style="margin-top:16px">[ SECTION ]</div>
+    <div id="info" class="mono"></div>
+    <div id="status"></div>
+  </section>
+</main>
+
+<script>
+const DATA = __DATA__;
+const ACC = "#E0623A", INK = "#111214", MUTED = "#7D838A";
+let lib = DATA.designs.map(d => JSON.parse(JSON.stringify(d)));
+let D = JSON.parse(JSON.stringify(lib[0]));
+let part = "top", target = 0, mode = "outline", drag = null, view = null;
+const $ = id => document.getElementById(id);
+const FIN = Object.fromEntries(DATA.finishes.map(f => [f[0], f[1]]));
+const DENS = Object.fromEntries(DATA.materials.map(m => [m[0], m[2]]));
+const MATL = Object.fromEntries(DATA.materials.map(m => [m[0], m[1]]));
+const hex = n => FIN[n] || "#9AA0A6";
+
+/* ---------------- shapes (port of shapes.py) ---------------- */
+function ellipse(a, b, n) { const o = []; for (let i = 0; i < n; i++) { const t = 2*Math.PI*i/n; o.push([a*Math.cos(t), b*Math.sin(t)]); } return o; }
+function area2(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x0,y0] = p[(i+p.length-1)%p.length], [x1,y1] = p[i]; a += x0*y1 - x1*y0; } return a/2; }
+function filletPoly(pts, r, steps=8) {
+  if (area2(pts) < 0) pts = pts.slice().reverse();
+  const n = pts.length; if (r <= 0.01) return pts.map(p => p.slice());
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[(i+n-1)%n], b = pts[i], c = pts[(i+1)%n];
+    const l1 = Math.hypot(b[0]-a[0], b[1]-a[1]), l2 = Math.hypot(c[0]-b[0], c[1]-b[1]);
+    if (l1 < 1e-9 || l2 < 1e-9) { out.push(b); continue; }
+    const u1 = [(b[0]-a[0])/l1, (b[1]-a[1])/l1], u2 = [(c[0]-b[0])/l2, (c[1]-b[1])/l2];
+    const th = Math.acos(Math.max(-1, Math.min(1, u1[0]*u2[0]+u1[1]*u2[1])));
+    if (th < 1e-4 || Math.abs(th-Math.PI) < 1e-4) { out.push(b); continue; }
+    let t = Math.min(r*Math.tan(th/2), 0.5*Math.min(l1, l2)); const rr = t/Math.tan(th/2);
+    const p1 = [b[0]-u1[0]*t, b[1]-u1[1]*t];
+    const cr = u1[0]*u2[1]-u1[1]*u2[0]; const nr = cr > 0 ? [-u1[1], u1[0]] : [u1[1], -u1[0]];
+    const cen = [p1[0]+nr[0]*rr, p1[1]+nr[1]*rr];
+    let a0 = Math.atan2(p1[1]-cen[1], p1[0]-cen[0]); const sweep = (cr > 0 ? 1 : -1) * th;
+    for (let k = 0; k <= steps; k++) { const t2 = a0 + sweep*k/steps; out.push([cen[0]+rr*Math.cos(t2), cen[1]+rr*Math.sin(t2)]); }
+  }
+  return out;
+}
+function points(s) {
+  const t = s.type;
+  if (t === "circle") return ellipse(s.d/2, s.d/2, 48);
+  if (t === "oval") return ellipse(s.w/2, s.h/2, 48);
+  if (t === "rect" || t === "pill") { const x = s.w/2, y = s.h/2; const r = t === "pill" ? Math.min(x, y) : (s.r||0);
+    return filletPoly([[-x,-y],[x,-y],[x,y],[-x,y]], r, 10); }
+  return filletPoly(s.points.map(p => [p[0], p[1]]), s.r||0, 6);
+}
+function bbox(s) { const p = points(s); const xs = p.map(q=>q[0]), ys = p.map(q=>q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+function size(s) { const b = bbox(s); return [b[2]-b[0], b[3]-b[1]]; }
+function area(s) { const full = Math.abs(area2(points(s))); const w = +s.wall||0; if (w <= 0) return full;
+  if (s.type === "circle") { const r = s.d/2, ri = Math.max(0, r-w); return Math.PI*(r*r-ri*ri); }
+  const p = points(s); let per = 0; for (let i = 0; i < p.length; i++) per += Math.hypot(p[i][0]-p[(i+p.length-1)%p.length][0], p[i][1]-p[(i+p.length-1)%p.length][1]);
+  return Math.min(full, per*w - 4*w*w); }
+function describe(s) { const [w,h] = size(s).map(v => Math.round(v*10)/10); const wl = +s.wall > 0 ? "×"+s.wall : "";
+  if (s.type === "circle") return "Ø"+s.d+wl; if (s.type === "rect") return w+"×"+h+wl+((+s.r)>0?" R"+s.r:"");
+  if (s.type === "pill") return w+"×"+h+" round ends"; if (s.type === "oval") return "Oval "+w+"×"+h; return "Custom "+w+"×"+h; }
+function contains(s, x, y) { const p = points(s); let ins = false; for (let i = 0, j = p.length-1; i < p.length; j = i++) {
+  const [xi,yi] = p[i], [xj,yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi) ins = !ins; } return ins; }
+function headPts(kind, m) {
+  if (kind === "hex") { const r = m*0.8/Math.cos(Math.PI/6); return [0,60,120,180,240,300].map(a => [r*Math.cos(a*Math.PI/180), r*Math.sin(a*Math.PI/180)]); }
+  if (kind === "square") { const r = m*0.8; return [[-r,-r],[r,-r],[r,r],[-r,r]]; }
+  if (kind === "star") { const o = []; for (let i = 0; i < 12; i++) { const r = i%2 ? m*0.55 : m*1.05, a = Math.PI/2 + i*Math.PI/6; o.push([r*Math.cos(a), r*Math.sin(a)]); } return o; }
+  if (kind === "flower") { const o = []; for (let i = 0; i < 60; i++) { const a = 2*Math.PI*i/60, r = m*(0.8+0.25*Math.cos(6*a)); o.push([r*Math.cos(a), r*Math.sin(a)]); } return o; }
+  return ellipse(m*(kind === "dome" ? 0.95 : 1), m*(kind === "dome" ? 0.95 : 1), 32);
+}
+function toPoly(s) { if (s.type === "poly") return JSON.parse(JSON.stringify(s));
+  if (s.type === "rect" || s.type === "pill") { const w = s.w/2, h = s.h/2; const o = {type:"poly", r: s.type === "pill" ? Math.min(w,h) : (s.r||0), points:[[-w,-h],[w,-h],[w,h],[-w,h]]}; if (s.wall) o.wall = s.wall; return o; }
+  let p = points(s); const st = Math.ceil(p.length/16); p = p.filter((_, i) => i % st === 0);
+  const o = {type:"poly", r:0, points:p.map(q => [Math.round(q[0]*10)/10, Math.round(q[1]*10)/10])}; if (s.wall) o.wall = s.wall; return o; }
+const kgm = (s, mat) => area(s)*1000*(DENS[mat]||7850)*1e-9;
+
+/* ---------------- layout of a typical straight flight (port of path.py) ---------------- */
+function layout(d) {
+  const H = +d.height, n = 8, r = 175, g = 250, L = 900, x1 = L, xt = x1 + (n-1)*g;
+  const top = [[0, H], [x1-g, H], [xt, n*r+H], [xt+L, n*r+H]];
+  const steps = [[0,0]]; for (let k = 1; k < n; k++) { steps.push([x1+(k-1)*g, (k-1)*r]); steps.push([x1+(k-1)*g, k*r]); }
+  steps.push([xt,(n-1)*r], [xt,n*r], [xt+L,n*r]);
+  const at = x => { for (let i = 1; i < top.length; i++) if (x <= top[i][0] || i === top.length-1) { const [a,b] = [top[i-1], top[i]]; const t = (x-a[0])/(b[0]-a[0]); return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t)); } };
+  const tb = bbox(d.top.profile), th = tb[3]-tb[1];
+  const total = top[top.length-1][0];
+  const lay = {steps, top, H, th, posts:[], bal:[], brackets:[], bars:[], bottom:null, ends:[]};
+  // ends
+  const e = d.ends, ext = +e.extension;
+  lay.topLine = [[-ext, H], ...top, [total+ext, top[3][1]]];
+  if (e.type === "drop") { const dr = Math.max(100, e.radius*1.2); lay.topLine.unshift([-ext, H-dr]); lay.topLine.push([total+ext, top[3][1]-dr]); }
+  let floor = +d.infill.gap_bottom;
+  if (d.bottom.on) { lay.bottom = top.map(p => [p[0], p[1]-H+ +d.bottom.height]); const bb = bbox(d.bottom.profile); floor = +d.bottom.height + bb[3]; }
+  let ps = [];
+  if (d.posts.on) {
+    ps.push(0); for (let i = 1; i < top.length; i++) { const seg = top[i][0]-top[i-1][0]; const k = Math.max(1, Math.ceil(seg/d.posts.spacing - 1e-6)); for (let j = 1; j <= k; j++) ps.push(top[i-1][0]+seg*j/k); }
+    const pw = size(d.posts.profile)[0], inset = Math.max(50, pw); ps[0] = inset; ps[ps.length-1] = total-inset;
+    ps = [...new Set(ps.map(v => Math.round(v)))].sort((a,b)=>a-b);
+    for (const x of ps) { const z = at(x); const base = d.posts.mount === "side" ? z-H-d.posts.drop : z-H-d.posts.top_offset; lay.posts.push({x, base, top: z-th/2}); }
+  }
+  if (d.infill.type === "balusters") {
+    const bw = size(d.infill.profile)[0], pitch = +d.infill.max_gap + bw;
+    const pw = d.posts.on ? size(d.posts.profile)[0] : 0;
+    const bounds = ps.length ? ps : top.map(p => p[0]);
+    const gap = +d.infill.max_gap;
+    for (let i = 1; i < bounds.length; i++) { const a = bounds[i-1], span = bounds[i]-a-pw; if (span <= gap) continue;
+      const k = Math.ceil((span-gap)/pitch - 1e-6), g2 = (span - k*bw)/(k+1);
+      for (let j = 0; j < k; j++) { const x = a + pw/2 + g2 + bw/2 + j*(g2+bw); const z = at(x); lay.bal.push({x, b: z-H+floor, t: z-th}); } }
+  } else if (d.infill.type === "bars") {
+    const n2 = Math.max(1, d.infill.bars|0), low = -H+floor, sp = (-th-low)/(n2+1);
+    for (let k = 1; k <= n2; k++) lay.bars.push(top.map(p => [p[0], p[1]-th-sp*k]));
+  }
+  if (d.brackets.on) { const edge = Math.min(150, total/4), span = total-2*edge, k = Math.max(1, Math.ceil(span/d.brackets.spacing - 1e-6));
+    for (let j = 0; j <= k; j++) { const x = edge + span*j/k; const z = at(x); lay.brackets.push({x, saddle: z-th, elbow: z-th-d.brackets.drop}); } }
+  return lay;
+}
+
+/* ---------------- drawing helpers ---------------- */
+const NS = "http://www.w3.org/2000/svg";
+function el(svg, tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+const ptsAttr = p => p.map(q => q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ");
+function light(h, k) { const n = parseInt(h.slice(1), 16); let r = n>>16, g = (n>>8)&255, b = n&255; [r,g,b] = [r,g,b].map(v => Math.round(v+(255-v)*k)); return "rgb("+r+","+g+","+b+")"; }
+
+/* ---------------- current canvas target ---------------- */
+const targets = () => DATA.canvas[part] || [];
+const cur = () => targets()[target];
+function getShape() { const c = cur(); if (!c) return null;
+  if (c[2] === "head") { const b = D.bolts; if (b.head === "custom" && b.shape) return b.shape;
+    return {type:"poly", r:0, _preview:true, points: headPts(b.head, +b.size).map(p => [Math.round(p[0]*100)/100, Math.round(p[1]*100)/100])}; }
+  return D[part][c[1]]; }
+function setShape(s) { const c = cur(); s = JSON.parse(JSON.stringify(s)); delete s._preview;
+  if (c[2] === "head") { D.bolts.head = "custom"; D.bolts.shape = s; } else D[part][c[1]] = s; }
+const bolts = () => part === "posts" ? D.posts.bolts : part === "brackets" ? D.brackets.bolts : null;
+const snapv = () => +$("snap").value;
+
+/* ---------------- canvas ---------------- */
+function fit() { const svg = $("draw"); const W = svg.clientWidth, H = svg.clientHeight; const s = getShape(); if (!s || W < 20) { view = null; return; }
+  let b; try { b = bbox(s); } catch (e) { b = [-30,-30,30,30]; }
+  const ext = Math.max(Math.abs(b[0]), Math.abs(b[1]), Math.abs(b[2]), Math.abs(b[3]), 15)*2*1.45;
+  view = {k: Math.min(W, H)/ext, cx: W/2, cy: H/2, W, H}; }
+const px = (x, y) => [view.cx + x*view.k, view.cy - y*view.k];
+const mm = (X, Y) => [(X-view.cx)/view.k, (view.cy-Y)/view.k];
+const snapped = (X, Y) => { const [x, y] = mm(X, Y), s = snapv(); return [Math.round(x/s)*s, Math.round(y/s)*s]; };
+
+function drawCanvas(refit) {
+  const svg = $("draw"); svg.innerHTML = ""; const c = cur();
+  if (!c) { drawEnds(svg); return; }
+  if (refit || !view) fit(); if (!view) return;
+  const {W, H, k} = view;
+  let step = 1; for (const s of [1,2,5,10,20,50]) { step = s; if (s*k >= 10) break; }
+  const [x0, y1] = mm(0, 0), [x1, y0] = mm(W, H);
+  for (let i = Math.floor(x0/step); i*step <= x1; i++) { const [X] = px(i*step, 0); el(svg, "line", {x1:X, y1:0, x2:X, y2:H, stroke: i%5 ? "#E1E3E6" : "#CDD1D5", "stroke-width": i ? 1 : 1.4}); }
+  for (let i = Math.floor(y0/step); i*step <= y1; i++) { const [, Y] = px(0, i*step); el(svg, "line", {x1:0, y1:Y, x2:W, y2:Y, stroke: i%5 ? "#E1E3E6" : "#CDD1D5", "stroke-width": i ? 1 : 1.4}); }
+  const [ox, oy] = px(0, 0);
+  const t1 = el(svg, "text", {x: ox+6, y: 18, fill: MUTED, "font-size": 11, "font-family": "Consolas, Menlo, monospace"}); t1.textContent = "↑ up";
+  const t2 = el(svg, "text", {x: W-110, y: oy-6, fill: MUTED, "font-size": 11, "font-family": "Consolas, Menlo, monospace"}); t2.textContent = c[2] === "profile" ? "outward →" : "along rail →";
+  const s = getShape(); let ok = true, p;
+  try { p = points(s); } catch (e) { ok = false; p = s.points || []; }
+  const fill = D[part] && D[part].finish ? hex(D[part].finish) : "#F6C3AE";
+  el(svg, "polygon", {points: ptsAttr(p.map(q => px(q[0], q[1]))), fill, "fill-opacity": .6, stroke: ACC, "stroke-width": 2, "stroke-linejoin": "round"});
+  if (+s.wall > 0 && s.type === "circle") el(svg, "circle", {cx: ox, cy: oy, r: (s.d/2 - s.wall)*k, fill: "#F4F4F5", stroke: ACC});
+  if (mode === "outline" && !s._preview) {
+    if (s.type === "poly") s.points.forEach((q, i) => { const [X, Y] = px(q[0], q[1]); el(svg, "rect", {x: X-4.5, y: Y-4.5, width: 9, height: 9, fill: drag && drag[1] === i ? ACC : INK, stroke: "#fff"}); });
+    else handles(s).forEach(h => { const [X, Y] = px(h[1], h[2]); el(svg, "circle", {cx: X, cy: Y, r: 5, fill: INK, stroke: "#fff"}); });
+  }
+  const bl = bolts();
+  if (bl && c[2] === "plate") { const b = D.bolts; const hp = b.head === "custom" && b.shape ? points(b.shape) : headPts(b.head, +b.size);
+    bl.forEach((q, i) => { el(svg, "polygon", {points: ptsAttr(hp.map(h => px(q[0]+h[0], q[1]+h[1]))), fill: hex(b.finish), stroke: drag && drag[0] === "bolt" && drag[1] === i ? ACC : INK, "stroke-width": 1.2}); }); }
+  const [w, h] = size(s); let txt = (Math.round(w*10)/10)+" × "+(Math.round(h*10)/10)+" mm";
+  if (c[2] === "profile") txt += "   "+Math.round(area(s))+" mm²   "+kgm(s, D[part].material).toFixed(2)+" kg/m";
+  if (c[2] === "plate" && bl) txt += "   "+bl.length+" bolts";
+  $("cinfo").textContent = ok ? txt : "outline not valid yet";
+}
+function handles(s) { if (s.type === "circle") return [["d", s.d/2, 0]]; if (["rect","pill","oval"].includes(s.type)) return [["wh", s.w/2, s.h/2]]; return []; }
+function drawEnds(svg) { $("cinfo").textContent = ""; const W = svg.clientWidth, H = svg.clientHeight; const e = D.ends;
+  const k = Math.min(W/1400, H/700), ox = W*0.12, oy = H*0.62, wall = D.brackets.on ? +D.brackets.offset : 70;
+  let p = [[0,0],[500,0],[500+ +e.extension,0]]; if (e.type === "wall_return") p.push([500+ +e.extension, -wall]);
+  el(svg, "polyline", {points: ptsAttr(p.map(q => [ox+q[0]*k, oy+q[1]*k])), fill: "none", stroke: hex(D.top.finish), "stroke-width": Math.max(size(D.top.profile)[0]*k, 3), "stroke-linecap": "round", "stroke-linejoin": "round"});
+  el(svg, "line", {x1: 0, y1: oy-wall*k-2, x2: W, y2: oy-wall*k-2, stroke: INK, "stroke-width": 1.5});
+  const t = el(svg, "text", {x: 10, y: 20, "font-family": "Consolas, Menlo, monospace", "font-size": 11}); t.textContent = "PLAN · end of the rail (" + e.type.replace("_", " ") + ", R" + e.radius + ")"; }
+
+/* pointer editing (mouse + touch) */
+let pressTimer = null;
+function near(list, X, Y, r) { let best = r, bi = -1; list.forEach((q, i) => { const [a, b] = px(q[0], q[1]); const d = Math.hypot(a-X, b-Y); if (d <= best) { best = d; bi = i; } }); return bi; }
+function down(e) {
+  const c = cur(); if (!c || !view) return; const r = $("draw").getBoundingClientRect(); const X = e.clientX - r.left, Y = e.clientY - r.top;
+  if (e.button === 2) { remove(X, Y); e.preventDefault(); return; }
+  pressTimer = setTimeout(() => { remove(X, Y); drag = null; }, 650);
+  let s = getShape();
+  if (mode === "bolts" && bolts()) { const bl = bolts(); const i = near(bl, X, Y, 14);
+    if (i >= 0) drag = ["bolt", i]; else { const [x, y] = snapped(X, Y); if (contains(s, x, y)) { bl.push([x, y]); drag = ["bolt", bl.length-1]; } else $("status").textContent = "Bolts go inside the plate."; }
+    drawCanvas(); return; }
+  if (s.type !== "poly" || s._preview) { for (const h of handles(s)) { const [a, b] = px(h[1], h[2]); if (Math.hypot(a-X, b-Y) < 12) { drag = ["param", h[0]]; return; } }
+    setShape(toPoly(s)); s = getShape(); buildShapeFields(); }
+  const i = near(s.points, X, Y, 10);
+  if (i >= 0) drag = ["vertex", i];
+  else { const [x, y] = snapped(X, Y); const p = s.points; let best = Infinity, at = p.length;
+    for (let j = 0; j < p.length; j++) { const a = p[j], b = p[(j+1)%p.length]; const cost = Math.hypot(x-a[0], y-a[1]) + Math.hypot(b[0]-x, b[1]-y) - Math.hypot(b[0]-a[0], b[1]-a[1]); if (cost < best) { best = cost; at = j+1; } }
+    p.splice(at, 0, [x, y]); drag = ["vertex", at]; }
+  drawCanvas();
+}
+function move(e) { if (!drag) return; clearTimeout(pressTimer); const r = $("draw").getBoundingClientRect(); const [x, y] = snapped(e.clientX - r.left, e.clientY - r.top); const s = getShape();
+  if (drag[0] === "vertex") s.points[drag[1]] = [x, y];
+  else if (drag[0] === "bolt") { if (contains(s, x, y)) bolts()[drag[1]] = [x, y]; }
+  else if (drag[1] === "d") s.d = Math.max(4, Math.round(2*Math.hypot(x, y)));
+  else { s.w = Math.max(4, Math.abs(x)*2); s.h = Math.max(4, Math.abs(y)*2); }
+  drawCanvas(); }
+function up() { clearTimeout(pressTimer); if (!drag) return; drag = null; buildShapeFields(); refresh(); }
+function remove(X, Y) { const s = getShape(); if (mode === "bolts" && bolts()) { const i = near(bolts(), X, Y, 14); if (i >= 0) bolts().splice(i, 1); }
+  else if (s.type === "poly" && !s._preview) { const i = near(s.points, X, Y, 10); if (i >= 0 && s.points.length > 3) s.points.splice(i, 1); }
+  refresh(); }
+$("draw").addEventListener("pointerdown", e => { $("draw").setPointerCapture(e.pointerId); down(e); });
+$("draw").addEventListener("pointermove", move);
+$("draw").addEventListener("pointerup", up);
+$("draw").addEventListener("contextmenu", e => e.preventDefault());
+document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = () => { mode = r.value; drawCanvas(); });
+
+/* ---------------- elevation ---------------- */
+function drawElev() {
+  const svg = $("elev"); svg.innerHTML = ""; const W = svg.clientWidth, H = svg.clientHeight; if (W < 50) return;
+  const d = D, lay = layout(d); const xs = lay.steps.map(p => p[0]), zs = lay.steps.map(p => p[1]);
+  const X0 = Math.min(...xs)-380, X1 = Math.max(...xs)+200, Z0 = Math.min(...zs)-260, Z1 = Math.max(...zs)+ +d.height+120;
+  const k = Math.min(W/(X1-X0), H/(Z1-Z0)), ox = (W-(X1-X0)*k)/2 - X0*k, oy = (H+(Z1-Z0)*k)/2 + Z0*k;
+  const P = (x, z) => [ox+x*k, oy-z*k];
+  el(svg, "polygon", {points: ptsAttr([...lay.steps, [lay.steps[lay.steps.length-1][0], -150], [0, -150]].map(p => P(...p))), fill: "#DADDE0", stroke: INK});
+  const line = (pts, col, w) => el(svg, "polyline", {points: ptsAttr(pts.map(p => P(...p))), fill: "none", stroke: col, "stroke-width": Math.max(w, 1.2), "stroke-linejoin": "round", "stroke-linecap": "butt"});
+  const rail = (pts, key, s) => { const b = bbox(s), h = b[3]-b[1]; const p2 = pts.map(p => [p[0], p[1]]); line(p2, INK, h*k+1.6); line(p2, hex(d[key].finish), h*k); };
+  const bw = size(d.infill.profile)[0];
+  lay.bal.forEach(b => line([[b.x, b.b], [b.x, b.t]], hex(d.infill.finish), bw*k));
+  lay.bars.forEach(bar => rail(bar, "infill", d.infill.profile));
+  if (lay.bottom) rail(lay.bottom, "bottom", d.bottom.profile);
+  const pw = size(d.posts.profile)[0];
+  lay.posts.forEach(p => { line([[p.x, p.base], [p.x, p.top]], INK, pw*k+1.6); line([[p.x, p.base], [p.x, p.top]], hex(d.posts.finish), pw*k);
+    if (d.posts.mount === "side") { const ph = size(d.posts.plate)[1]; el(svg, "polygon", {points: ptsAttr(points(d.posts.plate).map(q => P(p.x+q[0], p.base+ph/2+q[1]))), fill: light(hex(d.posts.finish), .25), stroke: INK}); } });
+  rail(lay.topLine.map(p => [p[0], p[1]-lay.th/2]), "top", d.top.profile);
+  lay.brackets.forEach(b => { line([[b.x, b.saddle], [b.x, b.elbow]], INK, 2); el(svg, "polygon", {points: ptsAttr(points(d.brackets.rosette).map(q => P(b.x+q[0], b.elbow+q[1]))), fill: light(hex(d.brackets.finish), .3), stroke: INK}); });
+  // quantities
+  let kg = 0, n = 0; const L = lay.topLine.reduce((s, p, i, a) => i ? s + Math.hypot(p[0]-a[i-1][0], p[1]-a[i-1][1]) : 0, 0);
+  kg += kgm(d.top.profile, d.top.material)*L/1000; n++;
+  lay.bal.forEach(b => { kg += kgm(d.infill.profile, d.infill.material)*(b.t-b.b)/1000; n++; });
+  lay.posts.forEach(p => { kg += kgm(d.posts.profile, d.posts.material)*(p.top-p.base)/1000 + Math.abs(area2(points(d.posts.plate)))*d.posts.plate_t*(DENS[d.posts.material]||7850)*1e-9; n += 2; });
+  if (lay.bottom) { kg += kgm(d.bottom.profile, d.bottom.material)*L/1000; n++; }
+  lay.bars.forEach(() => { kg += kgm(d.infill.profile, d.infill.material)*L/1000; n++; });
+  n += lay.brackets.length;
+  const t = el(svg, "text", {x: 8, y: 14, "text-anchor": "start", "font-family": "Consolas, Menlo, monospace", "font-size": 11}); t.textContent = n+" pieces · ~"+Math.round(kg)+" kg / flight";
+}
+
+/* ---------------- panels ---------------- */
+function buildLib() { $("lib").innerHTML = ""; lib.forEach((d, i) => { const e = document.createElement("div"); e.textContent = d.name; if (d.name === D.name) e.className = "on";
+  e.onclick = () => { D = JSON.parse(JSON.stringify(lib[i])); $("name").value = D.name; buildLib(); buildPart(); }; $("lib").appendChild(e); }); }
+function buildParts() { $("parts").innerHTML = ""; DATA.parts.forEach(([k, l], i) => { const e = document.createElement("div"); e.textContent = String(i+1).padStart(2, "0")+"  "+l.toUpperCase(); if (k === part) e.className = "on";
+  e.onclick = () => { part = k; target = 0; mode = "outline"; document.querySelector("input[value=outline]").checked = true; buildParts(); buildPart(); }; $("parts").appendChild(e); }); }
+function buildPart() {
+  $("title").textContent = Object.fromEntries(DATA.parts)[part];
+  const c = cur(); $("hint").textContent = DATA.hints[c ? c[2] : "ends"];
+  $("tabs").innerHTML = ""; if (targets().length > 1) targets().forEach((t, i) => { const b = document.createElement("button"); b.textContent = t[0]; if (i === target) b.className = "on"; b.onclick = () => { target = i; mode = "outline"; document.querySelector("input[value=outline]").checked = true; buildPart(); }; $("tabs").appendChild(b); });
+  $("modes").style.display = c && c[2] === "plate" ? "" : "none";
+  buildPresets(); buildFields(); buildShapeFields(); refresh(true);
+}
+function chip(text, fn, on) { const b = document.createElement("button"); b.className = "chip" + (on ? " on" : ""); b.textContent = text; b.onclick = fn; $("presets").appendChild(b); }
+function buildPresets() { $("presets").innerHTML = ""; const c = cur(); if (!c) return;
+  if (c[2] === "head") { DATA.heads.forEach(([l, k]) => chip(l, () => { D.bolts.head = k; buildPresets(); buildShapeFields(); refresh(true); }, D.bolts.head === k));
+    chip("✎ Draw custom", () => { setShape(toPoly(getShape())); buildPresets(); buildShapeFields(); refresh(true); }, D.bolts.head === "custom"); return; }
+  (c[2] === "profile" ? DATA.profile_presets : DATA.plate_presets).forEach(([l, s]) => chip(l, () => { setShape(s); fitBolts(); buildShapeFields(); refresh(true); }));
+  chip("✎ Draw custom", () => { setShape(toPoly(getShape())); buildShapeFields(); refresh(true); }); }
+function fitBolts() { const bl = bolts(), c = cur(); if (!bl || c[2] !== "plate") return; const s = getShape(); if (bl.every(b => contains(s, b[0], b[1]))) return;
+  const [w, h] = size(s); const nb = h >= w ? [[0, -h*0.32], [0, h*0.32]] : [[-w*0.32, 0], [w*0.32, 0]]; bl.splice(0, bl.length, ...nb.filter(b => contains(s, b[0], b[1]))); }
+function buildShapeFields() { const sf = $("shapefields"); sf.innerHTML = ""; const c = cur(); if (!c) return; const s = getShape(); if (s._preview) return;
+  let keys = {circle:[["d","Ø"]], rect:[["w","W"],["h","H"],["r","R"]], pill:[["w","W"],["h","H"]], oval:[["w","W"],["h","H"]], poly:[["r","Corner R"]]}[s.type] || [];
+  if (c[2] === "profile") keys = keys.concat([["wall","Tube wall"]]);
+  keys.forEach(([k, l]) => { const lab = document.createElement("span"); lab.textContent = l; const inp = document.createElement("input"); inp.type = "number"; inp.value = s[k] || (k === "wall" ? "" : 0);
+    inp.oninput = () => { const v = parseFloat(inp.value) || 0; const sh = getShape(); if (k === "wall" && v <= 0) delete sh.wall; else sh[k] = v; refresh(true); }; sf.append(lab, inp); }); }
+function buildFields() { const f = $("fields"); f.innerHTML = "";
+  (DATA.fields[part] || []).forEach(([key, label, kind, extra]) => { if (kind === "finish") return;
+    const tp = kind === "num_root" ? null : part; const val = tp ? D[tp][key] : D[key];
+    const row = document.createElement("div"); row.className = "row";
+    if (kind === "bool") { row.innerHTML = '<label><input type="checkbox"> ' + label + '</label>'; const cb = row.querySelector("input"); cb.checked = !!val; cb.onchange = () => { D[part][key] = cb.checked; refresh(); }; f.appendChild(row); return; }
+    const lab = document.createElement("span"); lab.textContent = label; row.appendChild(lab);
+    if (kind === "num" || kind === "num_root") { const inp = document.createElement("input"); inp.type = "number"; inp.value = val; inp.min = extra[0]; inp.max = extra[1];
+      inp.oninput = () => { const v = parseFloat(inp.value); if (isNaN(v) || v < extra[0] || v > extra[1]) { inp.style.color = "#B3261E"; return; } inp.style.color = ""; if (tp) D[tp][key] = v; else D[key] = v; refresh(); }; row.appendChild(inp); }
+    else { const sel = document.createElement("select"); const opts = kind === "material" ? DATA.materials.map(m => [m[0], m[1]]) : extra;
+      opts.forEach(([v, l]) => { const o = document.createElement("option"); o.value = JSON.stringify(v); o.textContent = l; if (v === val) o.selected = true; sel.appendChild(o); });
+      sel.onchange = () => { D[part][key] = JSON.parse(sel.value); if (key === "material") buildSwatches(); refresh(key === "size"); }; row.appendChild(sel); }
+    f.appendChild(row); });
+  buildSwatches(); }
+function buildSwatches() { const sw = $("swatches"); sw.innerHTML = ""; const p = D[part]; if (!p || !p.finish) { $("swlabel").style.display = "none"; return; }
+  $("swlabel").style.display = ""; $("swlabel").textContent = "[ FINISH · " + p.finish.toUpperCase() + " ]"; const wood = ["oak", "ash"].includes(p.material);
+  DATA.finishes.filter(f => (f[2] === "wood") === wood).forEach(([n, h]) => { const i = document.createElement("i"); i.style.background = h; i.title = n; if (n === p.finish) i.className = "on"; i.onclick = () => { p.finish = n; buildSwatches(); refresh(); }; sw.appendChild(i); }); }
+function validate() { const out = []; const d = D;
+  if (!d.posts.on && !d.brackets.on) out.push("Nothing holds the rail up: turn on posts or wall brackets.");
+  if (d.bottom.on && d.bottom.height >= d.height - 50) out.push("Bottom rail is too close to the top rail.");
+  if (d.posts.on && d.posts.bolts.some(b => !contains(d.posts.plate, b[0], b[1]))) out.push("A post plate bolt is outside the plate.");
+  return out; }
+function summary() { const d = D; const b = [describe(d.top.profile)+" "+d.top.finish];
+  if (d.infill.type === "balusters") b.push("balusters "+describe(d.infill.profile)); else if (d.infill.type === "bars") b.push(d.infill.bars+" bars");
+  if (d.posts.on) b.push(d.posts.mount+" posts"); if (d.brackets.on) b.push("wall brackets"); return b.join(", "); }
+function info() { const c = cur(); if (!c) { $("info").textContent = "Ends   "+D.ends.type+"\nExt.   "+D.ends.extension+" mm\nBends  R"+D.ends.radius; return; }
+  const s = getShape(); const [w, h] = size(s); let t = (s._preview ? D.bolts.head : describe(s)) + "\nW × H   "+(Math.round(w*10)/10)+" × "+(Math.round(h*10)/10)+" mm";
+  if (c[2] === "profile") t += "\nArea    "+Math.round(area(s))+" mm²\nWeight  "+kgm(s, D[part].material).toFixed(2)+" kg/m ("+MATL[D[part].material]+")";
+  if (c[2] === "plate") { const tt = part === "posts" ? D.posts.plate_t : D.brackets.rosette_t; t += "\nPlate   t"+tt+"\nBolts   "+bolts().length+" × M"+D.bolts.size; }
+  $("info").textContent = t; }
+function refresh(refit) { drawCanvas(refit); drawElev(); const p = validate(); $("status").style.color = "#B3261E"; $("status").textContent = p.join("\n"); $("primary").disabled = p.length > 0; $("summary").textContent = summary(); info(); }
+function exportJson() { const txt = JSON.stringify(D, null, 2); const st = $("status");
+  const done = ok => { st.style.color = "#111214"; st.textContent = ok ? "Design JSON copied. Save it as library/designs/<name>.json." : "Copy was blocked here."; };
+  try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (e) { done(false); } }
+$("name").oninput = () => { D.name = $("name").value || "Untitled"; };
+$("snap").onchange = () => {};
+window.addEventListener("resize", () => refresh(true));
+$("name").value = D.name; buildLib(); buildParts(); buildPart();
+function redraw(r) { refresh(r); }
+</script>
+</body>
+</html>

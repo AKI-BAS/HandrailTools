@@ -1,0 +1,511 @@
+# -*- coding: utf-8 -*-
+"""Lay out a railing along a path: rails, balusters, posts, plates, brackets.
+
+Pure Python (no Revit imports), millimetres, z up.
+
+Input is a "run":
+  points : the TOP OF RAIL line, [(x, y, z), ...] (z already = nosing + height)
+  side   : +1 when "away from the stair" (outward) is to the LEFT of the
+           walking direction, -1 when it is to the right. Wall brackets point
+           outward to the wall; side plates sit inward against the stair.
+  ends   : (start, end) - put the end treatment on that end?
+
+layout(design, run) returns plain data that revit_build turns into solids
+and that the designer preview and spec sheets draw.
+"""
+from __future__ import division
+
+import math
+
+from handrail import design as dsn
+from handrail import shapes
+
+UP = (0.0, 0.0, 1.0)
+
+
+# --------------------------------------------------------------------------
+# vectors
+# --------------------------------------------------------------------------
+def add(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def mul(a, k):
+    return (a[0] * k, a[1] * k, a[2] * k)
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def length(a):
+    return math.sqrt(dot(a, a))
+
+
+def unit(a):
+    l = length(a)
+    return mul(a, 1.0 / l) if l > 1e-9 else (0.0, 0.0, 0.0)
+
+
+def plan(a):
+    return (a[0], a[1], 0.0)
+
+
+def plan_len(a):
+    return math.hypot(a[0], a[1])
+
+
+def lerp(a, b, t):
+    return add(a, mul(sub(b, a), t))
+
+
+# --------------------------------------------------------------------------
+# polylines
+# --------------------------------------------------------------------------
+def clean(points, tol=1.0):
+    """Drop repeated points and points in the middle of straight lines."""
+    pts = []
+    for p in points:
+        p = (float(p[0]), float(p[1]), float(p[2]))
+        if not pts or length(sub(p, pts[-1])) > tol:
+            pts.append(p)
+    out = pts[:1]
+    for i in range(1, len(pts) - 1):
+        a, b, c = out[-1], pts[i], pts[i + 1]
+        if length(cross(unit(sub(b, a)), unit(sub(c, b)))) > 1e-4 or dot(sub(b, a), sub(c, b)) < 0:
+            out.append(b)
+    if len(pts) > 1:
+        out.append(pts[-1])
+    return out
+
+
+def outward_at(points, i, side):
+    """Horizontal unit vector away from the stair at point i."""
+    n = len(points)
+    j0, j1 = (i, i + 1) if i < n - 1 else (i - 1, i)
+    d = unit(plan(sub(points[j1], points[j0])))
+    if plan_len(d) < 1e-6:          # vertical piece: use a neighbour
+        for k in range(n - 1):
+            d = unit(plan(sub(points[k + 1], points[k])))
+            if plan_len(d) > 1e-6:
+                break
+    left = (-d[1], d[0], 0.0)
+    return mul(left, side)
+
+
+def fillet(points, radius):
+    """Polyline -> [("L", a, b) | ("A", a, b, mid)] with every corner bent
+    by radius (smaller where the straight pieces are short)."""
+    pts = clean(points)
+    if len(pts) < 2:
+        return []
+    if radius <= 0.5 or len(pts) == 2:
+        return [("L", pts[i], pts[i + 1]) for i in range(len(pts) - 1)]
+    cuts = [(pts[0], pts[0], None)]
+    for i in range(1, len(pts) - 1):
+        a, b, c = pts[i - 1], pts[i], pts[i + 1]
+        u1, u2 = unit(sub(b, a)), unit(sub(c, b))
+        cos_t = max(-1.0, min(1.0, dot(u1, u2)))
+        theta = math.acos(cos_t)
+        if theta < 1e-3 or theta > math.pi - 1e-3:
+            cuts.append((b, b, None))
+            continue
+        tan_half = math.tan(theta / 2.0)
+        t = radius * tan_half
+        # share each straight piece between the two bends at its ends
+        lim = min(length(sub(b, a)) * (0.5 if i > 1 else 1.0),
+                  length(sub(c, b)) * (0.5 if i < len(pts) - 2 else 1.0))
+        t = min(t, lim)
+        r = t / tan_half
+        p1 = add(b, mul(u1, -t))
+        p2 = add(b, mul(u2, t))
+        n = unit(sub(u2, mul(u1, dot(u1, u2))))
+        centre = add(p1, mul(n, r))
+        mid = add(centre, mul(unit(sub(b, centre)), r))
+        cuts.append((p1, p2, mid))
+    cuts.append((pts[-1], pts[-1], None))
+    out = []
+    for i in range(len(cuts)):
+        p1, p2, mid = cuts[i]
+        if mid is not None:
+            if out and out[-1][0] == "L":          # join exactly, no slivers
+                out[-1] = ("L", out[-1][1], p1)
+            elif out:
+                p1 = out[-1][2]
+            out.append(("A", p1, p2, mid))
+        if i < len(cuts) - 1:
+            nxt = cuts[i + 1][0]
+            if length(sub(nxt, p2)) > 2.0:      # Revit refuses very short curves
+                out.append(("L", p2, nxt))
+    return out
+
+
+def seg_length(s):
+    if s[0] == "L":
+        return length(sub(s[2], s[1]))
+    a, b, m = s[1], s[2], s[3]
+    chord = length(sub(b, a))
+    # radius from the three points
+    ab, am, mb = length(sub(b, a)), length(sub(m, a)), length(sub(b, m))
+    area2 = length(cross(sub(m, a), sub(b, a)))
+    if area2 < 1e-9:
+        return chord
+    r = ab * am * mb / (2.0 * area2)
+    ang = 2.0 * math.asin(min(1.0, chord / (2.0 * r)))
+    # mid on the far side -> more than a half circle (never happens for fillets)
+    return r * ang
+
+
+def segs_length(segs):
+    return sum(seg_length(s) for s in segs)
+
+
+def seg_points(s, steps=8):
+    """Points along a segment (for drawing)."""
+    if s[0] == "L":
+        return [s[1], s[2]]
+    a, b, m = s[1], s[2], s[3]
+    # arc in its own plane: use a 2D frame
+    n = unit(cross(sub(m, a), sub(b, a)))
+    ex = unit(sub(b, a))
+    ey = cross(n, ex)
+
+    def to2(p):
+        d = sub(p, a)
+        return (dot(d, ex), dot(d, ey))
+    pts2 = shapes.arc_points(to2(a), to2(b), to2(m), steps)
+    return [add(a, add(mul(ex, x), mul(ey, y))) for x, y in pts2]
+
+
+def offset_z(points, dz):
+    return [(p[0], p[1], p[2] + dz) for p in points]
+
+
+def stations(points):
+    """Cumulative plan length at each point."""
+    out = [0.0]
+    for i in range(1, len(points)):
+        out.append(out[-1] + plan_len(sub(points[i], points[i - 1])))
+    return out
+
+
+def point_at(points, st, s):
+    """(point, segment index) at plan distance s along the polyline."""
+    for i in range(1, len(points)):
+        if s <= st[i] + 1e-6 or i == len(points) - 1:
+            seg = st[i] - st[i - 1]
+            t = 0.0 if seg < 1e-9 else (s - st[i - 1]) / seg
+            return lerp(points[i - 1], points[i], max(0.0, min(1.0, t))), i - 1
+    return points[-1], len(points) - 2
+
+
+def even(_unused, length_, spacing):
+    """Number of equal spaces so none is longer than spacing."""
+    return max(1, int(math.ceil(length_ / float(spacing) - 1e-6)))
+
+
+# --------------------------------------------------------------------------
+# the layout
+# --------------------------------------------------------------------------
+def _ends(points, d, side, starts=True, ends=True):
+    """Add horizontal extensions and end treatments to the top-of-rail line."""
+    e = d["ends"]
+    ext = float(e["extension"])
+    kind = e["type"]
+    wall = float(d["brackets"]["offset"]) if d["brackets"]["on"] else 70.0
+    drop = max(100.0, float(e["radius"]) * 1.2)
+    pts = list(points)
+
+    def treat(p_end, p_prev, out_dir_sign):
+        # direction continuing past the end, in plan
+        dirp = unit(plan(sub(p_end, p_prev)))
+        extra = []
+        q = p_end
+        if ext > 0.5 and plan_len(dirp) > 1e-6:
+            q = add(p_end, mul(dirp, ext))
+            extra.append(q)
+        if kind == "wall_return":
+            o = outward_at([p_prev, p_end], 1, side)
+            extra.append(add(q, mul(o, wall)))
+        elif kind == "drop":
+            extra.append(add(q, (0.0, 0.0, -drop)))
+        return extra
+
+    if ends:
+        pts = pts + treat(pts[-1], pts[-2], 1)
+    if starts:
+        pre = treat(points[0], points[1], -1)
+        pts = list(reversed(pre)) + pts
+    return pts
+
+
+def layout(d, run):
+    """Everything to build for one run of railing. See module doc."""
+    d = dsn.merged(d)
+    side = run.get("side", 1)
+    top_line = clean(run["points"])
+    if len(top_line) < 2:
+        raise ValueError("The path needs at least two points.")
+    H = float(d["height"])
+    nosing = offset_z(top_line, -H)
+    st = stations(top_line)
+    total = st[-1]
+    radius = float(d["ends"]["radius"])
+
+    top_prof = d["top"]["profile"]
+    tx0, ty0, tx1, ty1 = shapes.bbox(top_prof)
+    # the profile's origin runs along this line; its top touches the top line
+    top_centre = offset_z(top_line, -ty1)
+
+    ends = run.get("ends", (True, True))
+    with_ends = _ends(top_centre, d, side, ends[0], ends[1])
+    out = {
+        "side": side,
+        "top_line": top_line,
+        "nosing": nosing,
+        "top": fillet(with_ends, radius),
+        "bottom": None,
+        "bars": [],
+        "balusters": [],
+        "posts": [],
+        "brackets": [],
+        "warnings": [],
+    }
+
+    # -- what the infill stands on
+    floor_dz = float(d["infill"]["gap_bottom"])      # above nosing
+    if d["bottom"]["on"]:
+        bh = float(d["bottom"]["height"])
+        b_line = offset_z(nosing, bh)
+        out["bottom"] = fillet(b_line, radius)
+        bx0, by0, bx1, by1 = shapes.bbox(d["bottom"]["profile"])
+        floor_dz = bh + by1
+
+    # -- stations for posts (plan distance along the run)
+    post_w = shapes.size(d["posts"]["profile"])[0] if d["posts"]["on"] else 0.0
+    post_s = []
+    if d["posts"]["on"]:
+        corners = st[:]                          # every point is a post
+        post_s = [corners[0]]
+        for i in range(1, len(corners)):
+            seg = corners[i] - corners[i - 1]
+            if seg < 1.0:
+                continue
+            n = even(None, seg, float(d["posts"]["spacing"]))
+            for k in range(1, n + 1):
+                post_s.append(corners[i - 1] + seg * k / n)
+        # keep the end posts a little in from the ends
+        inset = max(50.0, post_w)
+        post_s[0] = min(inset, total / 2.0)
+        post_s[-1] = max(total - inset, total / 2.0)
+        post_s = sorted(set(round(s, 3) for s in post_s))
+
+    # -- infill
+    kind = d["infill"]["type"]
+    if kind == "balusters":
+        bw = shapes.size(d["infill"]["profile"])[0]
+        pitch = float(d["infill"]["max_gap"]) + bw
+        bounds = post_s if post_s else [0.0, total]
+        if not post_s:
+            bounds = [0.0] + [s for s in st[1:-1]] + [total]
+        gap = float(d["infill"]["max_gap"])
+        for a, b in zip(bounds, bounds[1:]):
+            # clear span between the post faces (or corners) at each end;
+            # n balusters leave n + 1 equal gaps, none wider than max_gap
+            ia = post_w / 2.0 if post_s else 0.0
+            span = (b - a) - (post_w if post_s else 0.0)
+            if span <= gap:
+                continue
+            n = int(math.ceil((span - gap) / pitch - 1e-6))
+            g = (span - n * bw) / (n + 1)
+            for k in range(n):
+                s = a + ia + g + bw / 2.0 + k * (g + bw)
+                p_top, _ = point_at(top_line, st, s)
+                p_nos, _ = point_at(nosing, st, s)
+                top = add(p_top, (0.0, 0.0, -(ty1 - ty0)))
+                base = add(p_nos, (0.0, 0.0, floor_dz))
+                if top[2] - base[2] > 20:
+                    out["balusters"].append((base, top))
+        if not d["bottom"]["on"] and not d["posts"]["on"]:
+            out["warnings"].append(u"Balusters have nothing at the bottom to fix to.")
+    elif kind == "bars":
+        n = max(1, int(d["infill"]["bars"]))
+        top_dz = -(ty1 - ty0)                              # rail underside
+        low = -H + floor_dz
+        space = (top_dz - low) / (n + 1)
+        for k in range(1, n + 1):
+            line = offset_z(top_line, top_dz - space * k)
+            out["bars"].append(fillet(line, radius))
+
+    # -- posts and their plates
+    if d["posts"]["on"]:
+        pp = d["posts"]
+        pw, pd_ = shapes.size(pp["profile"])
+        t = float(pp["plate_t"])
+        plw, plh = shapes.size(pp["plate"])
+        for s in post_s:
+            p_top, i = point_at(top_line, st, s)
+            p_nos, _ = point_at(nosing, st, s)
+            o = outward_at(top_line, i, side)
+            tang = unit(plan(sub(top_line[i + 1], top_line[i])))
+            top = add(p_top, (0.0, 0.0, -(ty1 - ty0) * 0.5))   # into the rail
+            if pp["mount"] == "side":
+                base = add(p_nos, (0.0, 0.0, -float(pp["drop"])))
+                # plate between the post and the stair, facing outward
+                c = add(add(base, mul(o, -(pd_ / 2.0 + t / 2.0))), (0.0, 0.0, plh / 2.0))
+                plate = {"centre": c, "x": tang, "y": UP, "n": o, "t": t,
+                         "face": add(c, mul(o, t / 2.0))}
+            else:
+                base = add(p_nos, (0.0, 0.0, -float(pp["top_offset"])))
+                c = add(base, (0.0, 0.0, t / 2.0))
+                plate = {"centre": c, "x": tang, "y": o, "n": UP, "t": t,
+                         "face": add(c, (0.0, 0.0, t / 2.0))}
+                base = add(base, (0.0, 0.0, t))
+            out["posts"].append({"base": base, "top": top, "plate": plate, "s": s})
+
+    # -- wall brackets
+    if d["brackets"]["on"]:
+        bk = d["brackets"]
+        edge = min(150.0, total / 4.0)
+        span = total - 2 * edge
+        n = even(None, span, float(bk["spacing"])) if span > 1 else 0
+        ss = [edge + span * k / n for k in range(n + 1)] if n else [total / 2.0]
+        rt = float(bk["rosette_t"])
+        for s in ss:
+            p_top, i = point_at(top_line, st, s)
+            o = outward_at(top_line, i, side)
+            tang = unit(plan(sub(top_line[i + 1], top_line[i])))
+            saddle = add(p_top, (0.0, 0.0, -(ty1 - ty0)))
+            # the rail centre is "offset" from the wall face
+            centre_xy_shift = -(tx0 + tx1) / 2.0
+            elbow = add(saddle, (0.0, 0.0, -float(bk["drop"])))
+            wall = add(elbow, mul(o, float(bk["offset"]) + centre_xy_shift))
+            rosette = add(wall, mul(o, -rt / 2.0))
+            out["brackets"].append({
+                "saddle": saddle, "elbow": elbow, "arm_end": add(wall, mul(o, -rt)),
+                "wall": wall, "plate": {"centre": rosette, "x": tang, "y": UP,
+                                        "n": mul(o, -1.0), "t": rt,
+                                        "face": add(rosette, mul(o, -rt / 2.0))},
+                "s": s})
+    return out
+
+
+def plate_point(plate, x, y):
+    """A point on a plate's front face from plate coordinates (mm)."""
+    return add(plate["face"], add(mul(plate["x"], x), mul(plate["y"], y)))
+
+
+# --------------------------------------------------------------------------
+# quantities
+# --------------------------------------------------------------------------
+def kg(shape, length_mm, material):
+    return shapes.area(shape) * length_mm * dsn.DENSITY.get(material, 7850) * 1e-9
+
+
+def plate_kg(shape, t, material):
+    return abs(shapes.signed_area(shapes.points(shape, 16))) * t * \
+        dsn.DENSITY.get(material, 7850) * 1e-9
+
+
+def quantities(d, layouts):
+    """Parts list rows: {part, profile, finish, material, qty, length, kg}."""
+    d = dsn.merged(d)
+    rows = []
+
+    def row(part, prof, key, qty, length_mm, weight):
+        rows.append({"part": part, "profile": prof, "material": d[key]["material"],
+                     "finish": d[key]["finish"], "qty": qty,
+                     "length": round(length_mm), "kg": weight})
+
+    for lay in layouts:
+        L = segs_length(lay["top"])
+        row(u"Top rail", shapes.describe(d["top"]["profile"]), "top", 1, L,
+            kg(d["top"]["profile"], L, d["top"]["material"]))
+        if lay["bottom"]:
+            L = segs_length(lay["bottom"])
+            row(u"Bottom rail", shapes.describe(d["bottom"]["profile"]), "bottom", 1, L,
+                kg(d["bottom"]["profile"], L, d["bottom"]["material"]))
+        for bar in lay["bars"]:
+            L = segs_length(bar)
+            row(u"Infill bar", shapes.describe(d["infill"]["profile"]), "infill", 1, L,
+                kg(d["infill"]["profile"], L, d["infill"]["material"]))
+        for base, top in lay["balusters"]:
+            L = top[2] - base[2]
+            row(u"Baluster", shapes.describe(d["infill"]["profile"]), "infill", 1, L,
+                kg(d["infill"]["profile"], L, d["infill"]["material"]))
+        for p in lay["posts"]:
+            L = p["top"][2] - p["base"][2]
+            row(u"Post", shapes.describe(d["posts"]["profile"]), "posts", 1, L,
+                kg(d["posts"]["profile"], L, d["posts"]["material"]))
+            row(u"Post plate", u"{} t{:g}".format(shapes.describe(d["posts"]["plate"]),
+                                                  float(d["posts"]["plate_t"])), "posts", 1, 0,
+                plate_kg(d["posts"]["plate"], float(d["posts"]["plate_t"]),
+                         d["posts"]["material"]))
+        for b in lay["brackets"]:
+            arm = float(d["brackets"]["drop"]) + float(d["brackets"]["offset"])
+            ad = float(d["brackets"]["arm_d"])
+            w = kg({"type": "circle", "d": ad}, arm, d["brackets"]["material"]) + \
+                plate_kg(d["brackets"]["rosette"], float(d["brackets"]["rosette_t"]),
+                         d["brackets"]["material"])
+            row(u"Wall bracket", u"Ø{:g} arm, {}".format(ad, shapes.describe(
+                d["brackets"]["rosette"])), "brackets", 1, 0, w)
+    n_bolts = sum(len(lay["posts"]) for lay in layouts) * len(d["posts"]["bolts"]) + \
+        sum(len(lay["brackets"]) for lay in layouts) * len(d["brackets"]["bolts"])
+    if n_bolts:
+        rows.append({"part": u"Bolt", "profile": u"M{} {}".format(
+            int(d["bolts"]["size"]), d["bolts"]["head"]), "material": d["bolts"]["material"],
+            "finish": d["bolts"]["finish"], "qty": n_bolts, "length": 0, "kg": 0.0})
+    return combine(rows)
+
+
+def combine(rows, step=1):
+    """Identical rows (part, profile, finish, length) become one with a qty."""
+    out = {}
+    order = []
+    for r in rows:
+        key = (r["part"], r["profile"], r["finish"], int(round(r["length"] / step)) * step)
+        if key not in out:
+            out[key] = dict(r)
+            out[key]["length"] = key[3]
+            order.append(key)
+        else:
+            out[key]["qty"] += r["qty"]
+            out[key]["kg"] += r["kg"]
+    return [out[k] for k in order]
+
+
+# --------------------------------------------------------------------------
+# a sample stair, for previews and the spec sheet elevation
+# --------------------------------------------------------------------------
+SAMPLE = {"risers": 8, "rise": 175.0, "going": 250.0, "landing": 900.0}
+
+
+def sample_run(d, stair=None):
+    """A straight stair with a landing at each end, rail on its outward side."""
+    s = dict(SAMPLE)
+    s.update(stair or {})
+    H = float(dsn.merged(d)["height"])
+    n, r, g, L = s["risers"], s["rise"], s["going"], s["landing"]
+    x_first = L                         # first riser
+    slope = r / g
+    x_top = x_first + (n - 1) * g       # top landing nosing
+    # nosing line meets the floor at x_first - g and the top landing at x_top
+    pts = [(0.0, 0.0, H), (x_first - g, 0.0, H), (x_top, 0.0, n * r + H),
+           (x_top + L, 0.0, n * r + H)]
+    steps = [(0.0, 0.0)]
+    for k in range(1, n):
+        steps.append((x_first + (k - 1) * g, (k - 1) * r))
+        steps.append((x_first + (k - 1) * g, k * r))
+    steps.append((x_top, (n - 1) * r))
+    steps.append((x_top, n * r))
+    steps.append((x_top + L, n * r))
+    _ = slope
+    return {"points": pts, "side": -1, "ends": (True, True), "steps": steps}

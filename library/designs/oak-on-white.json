@@ -1,0 +1,130 @@
+{
+  "name": "Oak on white",
+  "version": 1,
+  "height": 900,
+  "top": {
+    "profile": {
+      "type": "poly",
+      "r": 2,
+      "points": [
+        [
+          -22,
+          -14
+        ],
+        [
+          22,
+          -14
+        ],
+        [
+          22,
+          18
+        ],
+        [
+          14,
+          26
+        ],
+        [
+          -14,
+          26
+        ],
+        [
+          -22,
+          18
+        ]
+      ]
+    },
+    "material": "oak",
+    "finish": "Oak, natural oil"
+  },
+  "infill": {
+    "type": "balusters",
+    "profile": {
+      "type": "circle",
+      "d": 32,
+      "wall": 2
+    },
+    "max_gap": 78,
+    "bars": 4,
+    "gap_bottom": 50,
+    "material": "steel",
+    "finish": "RAL 9016 Traffic white"
+  },
+  "bottom": {
+    "on": true,
+    "profile": {
+      "type": "rect",
+      "w": 8,
+      "h": 60,
+      "r": 0
+    },
+    "height": 80,
+    "material": "steel",
+    "finish": "RAL 9016 Traffic white"
+  },
+  "posts": {
+    "on": true,
+    "profile": {
+      "type": "circle",
+      "d": 32,
+      "wall": 2
+    },
+    "spacing": 1200,
+    "mount": "side",
+    "drop": 180,
+    "top_offset": 0,
+    "plate": {
+      "type": "pill",
+      "w": 40,
+      "h": 160
+    },
+    "plate_t": 6,
+    "bolts": [
+      [
+        0,
+        -40
+      ],
+      [
+        0,
+        40
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 9016 Traffic white"
+  },
+  "brackets": {
+    "on": false,
+    "spacing": 900,
+    "offset": 70,
+    "drop": 80,
+    "arm_d": 16,
+    "rosette": {
+      "type": "circle",
+      "d": 70
+    },
+    "rosette_t": 6,
+    "bolts": [
+      [
+        0,
+        20
+      ],
+      [
+        0,
+        -20
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 6000 Patina green"
+  },
+  "bolts": {
+    "head": "dome",
+    "size": 8,
+    "shape": null,
+    "material": "stainless",
+    "finish": "Brushed stainless"
+  },
+  "ends": {
+    "type": "straight",
+    "extension": 250,
+    "radius": 100
+  }
+}

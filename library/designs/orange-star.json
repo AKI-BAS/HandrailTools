@@ -1,0 +1,134 @@
+{
+  "name": "Orange star",
+  "version": 1,
+  "height": 900,
+  "top": {
+    "profile": {
+      "type": "rect",
+      "w": 40,
+      "h": 60,
+      "r": 6,
+      "wall": 3
+    },
+    "material": "steel",
+    "finish": "RAL 2004 Pure orange"
+  },
+  "infill": {
+    "type": "bars",
+    "profile": {
+      "type": "pill",
+      "w": 12,
+      "h": 30
+    },
+    "max_gap": 100,
+    "bars": 5,
+    "gap_bottom": 50,
+    "material": "steel",
+    "finish": "RAL 9005 Jet black"
+  },
+  "bottom": {
+    "on": false,
+    "profile": {
+      "type": "rect",
+      "w": 8,
+      "h": 50,
+      "r": 0
+    },
+    "height": 100,
+    "material": "steel",
+    "finish": "RAL 9016 Traffic white"
+  },
+  "posts": {
+    "on": true,
+    "profile": {
+      "type": "rect",
+      "w": 50,
+      "h": 50,
+      "r": 4,
+      "wall": 3
+    },
+    "spacing": 1500,
+    "mount": "side",
+    "drop": 200,
+    "top_offset": 0,
+    "plate": {
+      "type": "poly",
+      "r": 6,
+      "points": [
+        [
+          0,
+          -95
+        ],
+        [
+          55,
+          0
+        ],
+        [
+          0,
+          95
+        ],
+        [
+          -55,
+          0
+        ]
+      ]
+    },
+    "plate_t": 10,
+    "bolts": [
+      [
+        0,
+        -60
+      ],
+      [
+        0,
+        60
+      ],
+      [
+        -30,
+        0
+      ],
+      [
+        30,
+        0
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 2004 Pure orange"
+  },
+  "brackets": {
+    "on": false,
+    "spacing": 900,
+    "offset": 70,
+    "drop": 80,
+    "arm_d": 16,
+    "rosette": {
+      "type": "circle",
+      "d": 70
+    },
+    "rosette_t": 6,
+    "bolts": [
+      [
+        0,
+        20
+      ],
+      [
+        0,
+        -20
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 6000 Patina green"
+  },
+  "bolts": {
+    "head": "star",
+    "size": 10,
+    "shape": null,
+    "material": "steel",
+    "finish": "RAL 9005 Jet black"
+  },
+  "ends": {
+    "type": "drop",
+    "extension": 300,
+    "radius": 120
+  }
+}

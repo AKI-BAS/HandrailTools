@@ -1,0 +1,113 @@
+{
+  "name": "Patina tube",
+  "version": 1,
+  "height": 900,
+  "top": {
+    "profile": {
+      "type": "circle",
+      "d": 42,
+      "wall": 2.5
+    },
+    "material": "steel",
+    "finish": "RAL 6000 Patina green"
+  },
+  "infill": {
+    "type": "balusters",
+    "profile": {
+      "type": "circle",
+      "d": 12
+    },
+    "max_gap": 100,
+    "bars": 4,
+    "gap_bottom": 50,
+    "material": "steel",
+    "finish": "RAL 9016 Traffic white"
+  },
+  "bottom": {
+    "on": true,
+    "profile": {
+      "type": "rect",
+      "w": 8,
+      "h": 50,
+      "r": 0
+    },
+    "height": 100,
+    "material": "steel",
+    "finish": "RAL 9016 Traffic white"
+  },
+  "posts": {
+    "on": true,
+    "profile": {
+      "type": "circle",
+      "d": 42,
+      "wall": 2.5
+    },
+    "spacing": 1500,
+    "mount": "side",
+    "drop": 200,
+    "top_offset": 0,
+    "plate": {
+      "type": "rect",
+      "w": 100,
+      "h": 160,
+      "r": 8
+    },
+    "plate_t": 8,
+    "bolts": [
+      [
+        -34,
+        -55
+      ],
+      [
+        34,
+        -55
+      ],
+      [
+        -34,
+        55
+      ],
+      [
+        34,
+        55
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 6000 Patina green"
+  },
+  "brackets": {
+    "on": false,
+    "spacing": 900,
+    "offset": 70,
+    "drop": 80,
+    "arm_d": 16,
+    "rosette": {
+      "type": "circle",
+      "d": 70
+    },
+    "rosette_t": 6,
+    "bolts": [
+      [
+        0,
+        20
+      ],
+      [
+        0,
+        -20
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 6000 Patina green"
+  },
+  "bolts": {
+    "head": "hex",
+    "size": 8,
+    "shape": null,
+    "material": "stainless",
+    "finish": "Brushed stainless"
+  },
+  "ends": {
+    "type": "wall_return",
+    "extension": 300,
+    "radius": 100
+  }
+}

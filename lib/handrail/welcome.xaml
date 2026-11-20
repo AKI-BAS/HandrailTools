@@ -1,0 +1,93 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="HandrailTools · How it works" Width="1180" Height="760" MinWidth="1000" MinHeight="680"
+        WindowStartupLocation="CenterScreen" Background="#E8E9EB"
+        FontFamily="Segoe UI" FontSize="12" Foreground="#111214">
+    <Window.Resources>
+        <Style x:Key="Mono" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="Foreground" Value="#111214"/>
+        </Style>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource Mono}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#E0623A"/>
+            <Setter Property="Width" Value="40"/>
+        </Style>
+        <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Mono}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="40,3,0,16"/>
+            <Setter Property="LineHeight" Value="18"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="30,24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="430"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0">
+            <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left">
+                <TextBlock Text="HANDRAIL" FontSize="34" FontWeight="Black" FontFamily="Arial Black"/>
+                <TextBlock Text="HT-01 · HOW IT WORKS" Style="{StaticResource Mono}" FontSize="14"/>
+            </StackPanel>
+            <Viewbox x:Name="ArtBox" Margin="0,70,0,0" Stretch="Uniform"/>
+        </Grid>
+
+        <DockPanel Grid.Column="1" Margin="10,10,0,0">
+            <StackPanel DockPanel.Dock="Bottom">
+                <CheckBox x:Name="HideBox" Margin="0,0,0,14">
+                    <TextBlock Text="Don't show this when the designer opens" Foreground="#7D838A"/>
+                </CheckBox>
+                <Button Content="Start designing  ▶" Click="start_click" Cursor="Hand" FontWeight="SemiBold"
+                        Foreground="#111214">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bd" Background="#E0623A" Padding="20,12">
+                                <ContentPresenter HorizontalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="#EB7A55"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="[ SIX STEPS ]" Style="{StaticResource Mono}" Foreground="#7D838A" Margin="0,0,0,14"/>
+
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="01" Style="{StaticResource Num}"/>
+                        <TextBlock Text="DRAW THE PROFILES" Style="{StaticResource Head}"/></StackPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="Pick a part on the left: top rail, infill, bottom rail. Start from a preset or draw on the grid. Click adds a point, drag moves it, right-click deletes it. Type exact sizes above the grid."/>
+
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="02" Style="{StaticResource Num}"/>
+                        <TextBlock Text="SHAPE THE FIXINGS" Style="{StaticResource Head}"/></StackPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="Posts &amp; plates and Wall brackets: draw the plate or rosette, then switch to Place bolts and click where each bolt goes. Choose side plates on the stringer or base plates on the tread."/>
+
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="03" Style="{StaticResource Num}"/>
+                        <TextBlock Text="PICK BOLT HEADS AND FINISHES" Style="{StaticResource Head}"/></StackPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="Hex, dome, countersunk, star, flower, or draw your own head. Give every part a material and a colour. The elevation below the grid updates as you go."/>
+
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="04" Style="{StaticResource Num}"/>
+                        <TextBlock Text="PLACE IN REVIT" Style="{StaticResource Head}"/></StackPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="Pick a stair, an existing Revit railing or model lines. Every piece becomes a Generic Model with HR_ parameters, a mark and its own material."/>
+
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="05" Style="{StaticResource Num}"/>
+                        <TextBlock Text="CHANGE IT" Style="{StaticResource Head}"/></StackPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="Select any piece and click Edit Railing to reopen its design. Flip Side turns plates and brackets to the other side."/>
+
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="06" Style="{StaticResource Num}"/>
+                        <TextBlock Text="EXPORT THE SPEC" Style="{StaticResource Head}"/></StackPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="Export Specs makes dimensioned sections, plate and bolt details, the elevation and a parts list with weights. Print it to PDF for the fabricator."/>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

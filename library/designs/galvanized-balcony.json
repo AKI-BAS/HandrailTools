@@ -1,0 +1,114 @@
+{
+  "name": "Galvanized balcony",
+  "version": 1,
+  "height": 1000,
+  "top": {
+    "profile": {
+      "type": "circle",
+      "d": 28,
+      "wall": 2
+    },
+    "material": "steel",
+    "finish": "Hot-dip galvanized"
+  },
+  "infill": {
+    "type": "balusters",
+    "profile": {
+      "type": "circle",
+      "d": 12
+    },
+    "max_gap": 100,
+    "bars": 4,
+    "gap_bottom": 60,
+    "material": "steel",
+    "finish": "Hot-dip galvanized"
+  },
+  "bottom": {
+    "on": true,
+    "profile": {
+      "type": "circle",
+      "d": 28,
+      "wall": 2
+    },
+    "height": 80,
+    "material": "steel",
+    "finish": "Hot-dip galvanized"
+  },
+  "posts": {
+    "on": true,
+    "profile": {
+      "type": "rect",
+      "w": 40,
+      "h": 40,
+      "r": 2,
+      "wall": 3
+    },
+    "spacing": 1400,
+    "mount": "top",
+    "drop": 200,
+    "top_offset": 0,
+    "plate": {
+      "type": "rect",
+      "w": 120,
+      "h": 120,
+      "r": 4
+    },
+    "plate_t": 10,
+    "bolts": [
+      [
+        -42,
+        -42
+      ],
+      [
+        42,
+        -42
+      ],
+      [
+        42,
+        42
+      ],
+      [
+        -42,
+        42
+      ]
+    ],
+    "material": "steel",
+    "finish": "Hot-dip galvanized"
+  },
+  "brackets": {
+    "on": false,
+    "spacing": 900,
+    "offset": 70,
+    "drop": 80,
+    "arm_d": 16,
+    "rosette": {
+      "type": "circle",
+      "d": 70
+    },
+    "rosette_t": 6,
+    "bolts": [
+      [
+        0,
+        20
+      ],
+      [
+        0,
+        -20
+      ]
+    ],
+    "material": "steel",
+    "finish": "RAL 6000 Patina green"
+  },
+  "bolts": {
+    "head": "hex",
+    "size": 10,
+    "shape": null,
+    "material": "steel",
+    "finish": "Hot-dip galvanized"
+  },
+  "ends": {
+    "type": "drop",
+    "extension": 150,
+    "radius": 60
+  }
+}
