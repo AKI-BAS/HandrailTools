@@ -15,7 +15,7 @@ import uuid
 import clr
 clr.AddReference("RevitAPI")
 from Autodesk.Revit.DB import (
-    ElementId, FilteredElementCollector, ModelCurve,
+    ElementId, FilteredElementCollector, ModelCurve, CurveElement,
 )
 from Autodesk.Revit.DB.Architecture import (
     Railing, RailingType, Stairs, RailingPlacementPosition,
@@ -316,7 +316,10 @@ def make_path_lines(doc, record):
 def find_path_lines(doc, rid):
     from Autodesk.Revit.DB import BuiltInParameter
     out = []
-    for mc in FilteredElementCollector(doc).OfClass(ModelCurve):
+    # Revit can't filter by ModelCurve directly: collect CurveElements, keep model lines
+    for mc in FilteredElementCollector(doc).OfClass(CurveElement):
+        if not isinstance(mc, ModelCurve):
+            continue
         c = mc.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
         txt = c.AsString() if c is not None else None
         if txt and txt.startswith(u"{}{} ".format(PATH_TAG, rid)):

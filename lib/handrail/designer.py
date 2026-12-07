@@ -328,7 +328,7 @@ class DesignerWindow(forms.WPFWindow):
         lo, hi = lim if lim else (-1e9, 1e9)
         if v < lo or v > hi:
             box.Foreground = brush("#B3261E")
-            self.StatusText.Text = u"{} must be between {:g} and {:g}.".format(key, lo, hi)
+            self.StatusText.Text = u"{} must be between {:g} and {:g}.".format(key, float(lo), float(hi))
             return
         box.Foreground = brush(INK)
         if key in ("bars", "size"):
@@ -936,7 +936,7 @@ class DesignerWindow(forms.WPFWindow):
                    for x, y in shapes.points(d["brackets"]["rosette"], 6)]
             poly(pts + pts[:1], INK, 1.2)
         q = path.quantities(d, [lay])
-        kg = sum(r["kg"] for r in q)
+        kg = sum((float(r["kg"]) for r in q), 0.0)
         n_pieces = sum(r["qty"] for r in q if r["part"] != u"Bolt")
         self.ElevLabel.Text = u"[ ELEVATION · TYPICAL FLIGHT · {} PIECES · {:.0f} KG ]".format(
             n_pieces, kg)

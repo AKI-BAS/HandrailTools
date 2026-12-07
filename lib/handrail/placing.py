@@ -187,7 +187,7 @@ def report(rec, summary, verb=u"placed"):
     out.print_md(u"### Railing `{}` {} · {}".format(rec["id"], verb, d["name"]))
     out.print_md(u"- {} pieces along {} run(s) ({})".format(
         summary["pieces"], len(rec["runs"]), rec.get("source", u"")))
-    kg = sum(r["kg"] for r in summary["rows"])
+    kg = sum((float(r["kg"]) for r in summary["rows"]), 0.0)
     out.print_md(u"- About {:.0f} kg of {}".format(kg, dsn.summary(d)))
     for w in sorted(set(summary["warnings"])):
         out.print_md(u"- **Note:** " + w)

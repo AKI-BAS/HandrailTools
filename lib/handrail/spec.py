@@ -50,7 +50,7 @@ class Svg(object):
         self.parts = []
 
     def p(self, x, y):
-        return (self.ox + x * self.k, self.oy - y * self.k)
+        return (float(self.ox + x * self.k), float(self.oy - y * self.k))
 
     def poly(self, pts, fill="none", stroke=INK, sw=1.2, closed=True, dash=None, extra=""):
         d = u" ".join(u"{:.2f},{:.2f}".format(*self.p(x, y)) for x, y in pts)
@@ -64,11 +64,13 @@ class Svg(object):
 
     def circle(self, c, r, fill="none", stroke=INK, sw=1.0):
         x, y = self.p(*c)
+        r = float(r)
         self.parts.append(u'<circle cx="{:.2f}" cy="{:.2f}" r="{:.2f}" fill="{}" stroke="{}" '
                           u'stroke-width="{}"/>'.format(x, y, r * self.k, fill, stroke, sw))
 
     def text(self, at, s, size=11, anchor="middle", color=INK, weight=400, rotate=0, px=None):
         x, y = px if px else self.p(*at)
+        x, y = float(x), float(y)      # IronPython ints refuse "{:.2f}"
         rot = u' transform="rotate({} {:.2f} {:.2f})"'.format(rotate, x, y) if rotate else u""
         self.parts.append(u'<text x="{:.2f}" y="{:.2f}" font-size="{}" text-anchor="{}" '
                           u'fill="{}" font-weight="{}"{}>{}</text>'.format(
@@ -114,7 +116,7 @@ class Svg(object):
 
     def leader(self, at, label, to_px, anchor="start"):
         x, y = self.p(*at)
-        tx, ty = to_px
+        tx, ty = float(to_px[0]), float(to_px[1])      # IronPython ints refuse "{:.1f}"
         self.parts.append(u'<circle cx="{:.1f}" cy="{:.1f}" r="2.2" fill="{}"/>'.format(x, y, INK))
         self.parts.append(u'<polyline points="{:.1f},{:.1f} {:.1f},{:.1f} {:.1f},{:.1f}" '
                           u'fill="none" stroke="{}" stroke-width="0.6" stroke-dasharray="2 2"/>'
@@ -523,7 +525,7 @@ def parts_table(rows):
                         esc(r["part"]), esc(r["profile"]), dsn.finish_hex(r["finish"]),
                         esc(r["finish"]), esc(dsn.MATERIAL_LABEL.get(r["material"], r["material"])),
                         int(r["qty"]), fmt(r["length"]) if r["length"] else u"–",
-                        u"{:.1f}".format(r["kg"]) if r["kg"] else u"–"))
+                        u"{:.1f}".format(float(r["kg"])) if r["kg"] else u"–"))
     body.append(u'<tr class="total"><td colspan="4">Total</td><td class="n">{}</td><td></td>'
                 u'<td class="n">{:.1f}</td></tr>'.format(
                     int(sum(r["qty"] for r in rows if r["part"] != u"Bolt")), total_kg))
