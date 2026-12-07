@@ -10,6 +10,7 @@ Stairs: HandrailTools lets Revit place a temporary railing on the stair
 so landings, winders and turns follow whatever Revit does for that stair.
 """
 import math
+import uuid
 
 import clr
 clr.AddReference("RevitAPI")
@@ -153,10 +154,25 @@ def railing_type_with_top_rail(doc):
     return best
 
 
+def _temp_type(doc, height):
+    """A copy of a railing type with a top rail, set to the design height, so
+    the path Revit gives is already at that height whatever types the
+    project has. Deleted again after use."""
+    base = railing_type_with_top_rail(doc)
+    if base is None:
+        return None, None
+    try:
+        tmp = base.Duplicate(u"HandrailTools temp {}".format(uuid.uuid4().hex[:6]))
+        tmp.TopRailHeight = float(height) / MM
+        return tmp, tmp.Id
+    except Exception:
+        return base, None
+
+
 def from_stairs(doc, stairs, height, which="both"):
     """Runs along a stair. Call inside a transaction (a temporary railing is
     made and deleted). which: both / left / right (walking up)."""
-    rt = railing_type_with_top_rail(doc)
+    rt, tmp_id = _temp_type(doc, height)
     if rt is None:
         raise ValueError(u"No railing type with a top rail in this project. Load or make "
                          u"one (any will do, it is only used to find the path).")
@@ -184,6 +200,11 @@ def from_stairs(doc, stairs, height, which="both"):
         for rid in ids:
             try:
                 doc.Delete(rid)
+            except Exception:
+                pass
+        if tmp_id is not None:
+            try:
+                doc.Delete(tmp_id)
             except Exception:
                 pass
     if not runs:

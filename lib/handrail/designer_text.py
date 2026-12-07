@@ -8,4 +8,6 @@ HINTS = {
     "head": u"Bolt head seen from the front. Pick a head or draw your own.",
     "ends": u"How the rail ends: extension, return to the wall or bend down. "
             u"Bends between pieces use the bend radius.",
+    "place": u"Where the rail sits next to the stair: move it out (or in) and up (or "
+             u"down). Use Edit Railing to adjust a placed railing.",
 }

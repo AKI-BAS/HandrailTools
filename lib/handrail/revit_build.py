@@ -20,7 +20,7 @@ from System.Collections.Generic import List
 from Autodesk.Revit.DB import (
     XYZ, Line, Arc, CurveLoop, GeometryCreationUtilities, SolidOptions, Frame,
     DirectShape, DirectShapeType, Element, ElementId, BuiltInCategory, BuiltInParameter,
-    GeometryObject, FilteredElementCollector, Material, Color,
+    GeometryObject, FilteredElementCollector, Material, Color, Plane, BooleanOperationsUtils,
 )
 from Autodesk.Revit.DB.ExtensibleStorage import (
     Schema, SchemaBuilder, Entity, AccessLevel, DataStorage,
@@ -235,6 +235,39 @@ def straight(shape, a, b, outward, opts):
     return GeometryCreationUtilities.CreateExtrusionGeometry(_loops(loop), t, L, opts)
 
 
+def mitred(points, shape, outward, opts):
+    """Straight pieces with sharp welded corners: each piece runs past the
+    corner and is cut on the plane halfway between the two directions."""
+    w, h = shapes.size(shape)
+    margin = 2.0 * max(w, h) + 10.0
+    solids = []
+    for a, b, start, end in path.mitre_pieces(points):
+        u = path.unit(path.sub(b, a))
+        a2 = path.add(a, path.mul(u, -margin)) if start else a
+        b2 = path.add(b, path.mul(u, margin)) if end else b
+        try:
+            sol = straight(shape, a2, b2, outward, opts)
+            for cut in (start, end):
+                if cut is None:
+                    continue
+                plane = Plane.CreateByNormalAndOrigin(vec(cut[1]), xyz(cut[0]))
+                sol = BooleanOperationsUtils.CutWithHalfSpace(sol, plane)
+            if sol is not None:
+                solids.append(sol)
+        except Exception as ex:
+            print(u"A mitred rail piece couldn't be built ({}), skipped".format(ex))
+    return solids
+
+
+def rail(lay, key_segs, key_points, shape, outward, opts, index=None):
+    """Solids of one rail: bent (swept) or mitred, as the design says."""
+    if lay.get("mitre"):
+        pts = lay[key_points] if index is None else lay[key_points][index]
+        return mitred(pts, shape, outward, opts)
+    segs = lay[key_segs] if index is None else lay[key_segs][index]
+    return sweep(segs, shape, outward, opts)
+
+
 def plate_solid(shape, plate, opts):
     ex, ey, n = vec(plate["x"]), vec(plate["y"]), vec(plate["n"])
     back = xyz(plate["centre"]) - n.Multiply(plate["t"] / 2.0 * FT)
@@ -431,17 +464,19 @@ def build(doc, record):
         L = path.segs_length(lay["top"])
         make(u"Top rail", "top", shapes.describe(d["top"]["profile"]), L,
              path.kg(d["top"]["profile"], L, d["top"]["material"]),
-             sweep(lay["top"], d["top"]["profile"], o, opts_for("top")))
+             rail(lay, "top", "top_points", d["top"]["profile"], o, opts_for("top")))
         if lay["bottom"]:
             L = path.segs_length(lay["bottom"])
             make(u"Bottom rail", "bottom", shapes.describe(d["bottom"]["profile"]), L,
                  path.kg(d["bottom"]["profile"], L, d["bottom"]["material"]),
-                 sweep(lay["bottom"], d["bottom"]["profile"], o, opts_for("bottom")))
-        for bar in lay["bars"]:
+                 rail(lay, "bottom", "bottom_points", d["bottom"]["profile"], o,
+                      opts_for("bottom")))
+        for i, bar in enumerate(lay["bars"]):
             L = path.segs_length(bar)
             make(u"Infill bar", "infill", shapes.describe(d["infill"]["profile"]), L,
                  path.kg(d["infill"]["profile"], L, d["infill"]["material"]),
-                 sweep(bar, d["infill"]["profile"], o, opts_for("infill")))
+                 rail(lay, "bars", "bars_points", d["infill"]["profile"], o, opts_for("infill"),
+                      i))
         # balusters
         io = opts_for("infill")
         sec = shapes.describe(d["infill"]["profile"])

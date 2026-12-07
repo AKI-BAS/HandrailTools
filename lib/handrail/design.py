@@ -16,7 +16,11 @@ A design is a plain dict (saved as library/designs/<name>.json):
              to arm centre), arm_d, rosette, rosette_t, bolts, finish
   bolts    : head (hex | dome | countersunk | star | flower | square | custom),
              size (M), shape (drawn head, for custom), finish
-  ends     : type (wall_return | drop | straight), extension, radius
+  ends     : type (wall_return | drop | straight), extension, radius,
+             corners (bend | mitre)
+  place    : out (mm away from the stair, negative = in), up (mm), clear_edge
+             (side-fixed posts: also move out by plate + half the post, so the
+             plate sits on the stair edge instead of inside it)
 """
 from __future__ import division
 
@@ -102,10 +106,11 @@ DEFAULT = {
                  "material": "steel", "finish": u"RAL 6000 Patina green"},
     "bolts": {"head": "hex", "size": 8, "shape": None, "material": "stainless",
               "finish": u"Brushed stainless"},
-    "ends": {"type": "wall_return", "extension": 300, "radius": 100},
+    "ends": {"type": "wall_return", "extension": 300, "radius": 100, "corners": "bend"},
+    "place": {"out": 0, "up": 0, "clear_edge": True},
 }
 
-PART_KEYS = ("top", "infill", "bottom", "posts", "brackets", "bolts", "ends")
+PART_KEYS = ("top", "infill", "bottom", "posts", "brackets", "bolts", "ends", "place")
 
 PART_LABELS = [
     ("top", u"Top rail"),
@@ -115,6 +120,7 @@ PART_LABELS = [
     ("brackets", u"Wall brackets"),
     ("bolts", u"Bolts"),
     ("ends", u"Ends & bends"),
+    ("place", u"Position"),
 ]
 
 # Fields shown on the right of the designer, per part.
@@ -174,7 +180,15 @@ FIELDS = {
                                            ("drop", u"Bend down"),
                                            ("straight", u"Straight, capped")]),
         ("extension", u"Horizontal extension (mm)", "num", (0, 1000)),
+        ("corners", u"Corners", "choice", [("bend", u"Bent (radius below)"),
+                                            ("mitre", u"Mitred (welded, sharp)")]),
         ("radius", u"Bend radius (mm)", "num", (0, 400)),
+    ],
+    "place": [
+        ("out", u"Move out from the stair (mm, − = in)", "num", (-500, 500)),
+        ("up", u"Raise the whole railing (mm, − = lower)", "num", (-500, 500)),
+        ("clear_edge", u"Side posts clear the stair edge (adds plate + half post)", "bool",
+         None),
     ],
 }
 
@@ -187,6 +201,7 @@ CANVAS = {
     "brackets": [(u"Rosette & bolts", "rosette", "plate")],
     "bolts": [(u"Bolt head", "shape", "head")],
     "ends": [],
+    "place": [],
 }
 
 
@@ -263,6 +278,15 @@ def validate(d):
     if not d["posts"]["on"] and not d["brackets"]["on"]:
         problems.append(u"Nothing holds the rail up: turn on posts or wall brackets.")
     return problems
+
+
+def placement_offset(d):
+    """(sideways mm away from the stair, vertical mm) applied to the path."""
+    d = merged(d)
+    out = float(d["place"]["out"])
+    if d["place"].get("clear_edge") and d["posts"]["on"] and d["posts"]["mount"] == "side":
+        out += float(d["posts"]["plate_t"]) + shapes.size(d["posts"]["profile"])[0] / 2.0
+    return out, float(d["place"]["up"])
 
 
 def summary(d):

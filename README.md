@@ -69,7 +69,8 @@ finish swatches and the section's area and weight.
 | 04 Posts & plates | Plate outline + bolts, post profile | Max spacing, side plate on the stringer or base plate on the tread, how far below the nosing, plate thickness |
 | 05 Wall brackets | Rosette outline + bolts | Max spacing, wall face to rail centre, rail underside to arm, arm Ø, rosette thickness |
 | 06 Bolts | Head shape | Hex, dome, countersunk, star, flower, square, or draw your own; thread size |
-| 07 Ends & bends | | Return to wall, bend down or straight; horizontal extension; bend radius |
+| 07 Ends & bends | | Return to wall, bend down or straight; horizontal extension; corners bent (with radius) or mitred (welded, sharp) |
+| 08 Position | | Move out from the stair edge (− = in), raise or lower the whole railing, and "side posts clear the stair edge" |
 
 Drawing: start from a preset or **Draw custom**. Click adds a point (it goes
 into the nearest edge), drag moves it, right-click deletes it. Clicking a
@@ -82,6 +83,20 @@ Profile axes: x = across the rail, positive away from the stair; y = up.
 Plate axes: x = along the rail, y = up (base plates: y = away from the stair).
 
 Tube wall is used for weights only; the model is solid so it sweeps reliably.
+
+## Position next to the stair
+Revit's path for a stair runs along the tread edge. With **Side posts clear
+the stair edge** on (default), side-fixed railings are moved out by the plate
+thickness plus half the post, so the plate sits on the edge of the stair or
+slab instead of inside it. **Move out** and **Raise** come on top of that.
+The Position part shows a section at the rail and at the fixing.
+To adjust a placed railing: select a piece > **Edit Railing** > 08 Position >
+**Update railing**.
+
+Placing on a stair now uses a temporary copy of a railing type set to the
+design height, so the height doesn't depend on the railing types in the
+project. Short jogs Revit adds at landings (goosenecks, small steps) are
+straightened so the rail meets the landing in one clean corner.
 
 ## What gets built
 One Generic Model (DirectShape) per piece: top rail, bottom rail, each infill
@@ -136,9 +151,8 @@ layout, quantities and spec sheets run in tests, and the Revit build was run
 against a stand-in for the Revit API that checks that curve loops close and
 profiles are square to their path. Things to check on the first real run:
 - **Stairs**: the height of the path read from the temporary railing's top
-  rail. HandrailTools takes it as the top of that rail and moves it to your
-  design height. If the rail comes out offset by about half the rail depth,
-  that assumption needs adjusting in `revit_path.py`.
+  rail (taken as the top of the rail). If it is off, correct it with
+  Position > Raise.
 - **Side detection** (where plates and brackets go) uses the stair's centre;
   Flip Side fixes any that come out wrong.
 - Revit railing types with their own extensions: set the design's extension

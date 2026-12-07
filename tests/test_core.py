@@ -60,3 +60,35 @@ def test_bad_designs_are_reported():
     assert any("crosses" in p or "no area" in p for p in dsn.validate(d))
     d["top"]["profile"] = {"type": "poly", "points": [[0, 0], [30, 30], [30, 0], [0, 10]]}
     assert any("crosses" in p for p in dsn.validate(d))
+
+
+def test_landing_jog_is_straightened():
+    pts = [(0, 0, 900), (1000, 0, 1600), (1000, 0, 1650), (1060, 0, 1650), (2000, 0, 1650)]
+    out = path.simplify(pts)
+    assert len(out) == 3
+    assert abs(out[1][2] - 1650) < 1e-6
+
+
+def test_offset_moves_away_from_stair_and_keeps_corners():
+    pts = [(0, 0, 0), (1000, 0, 0), (1000, 1000, 0)]
+    out = path.offset_plan(pts, 1, 50, 10)
+    assert out[0] == (0, 50, 10)
+    assert abs(out[1][0] - 950) < 1e-6 and abs(out[1][1] - 50) < 1e-6
+
+
+def test_side_posts_clear_the_edge():
+    d = dsn.default()
+    out, up = dsn.placement_offset(d)
+    assert out == d["posts"]["plate_t"] + 21          # Ø42 post
+    d["place"]["clear_edge"] = False
+    d["place"]["out"] = -10
+    assert dsn.placement_offset(d) == (-10, 0)
+
+
+def test_mitre_cuts_face_into_each_piece():
+    pieces = path.mitre_pieces([(0, 0, 0), (1000, 0, 0), (2000, 0, 700)])
+    (a, b, s0, e0), (c, d_, s1, e1) = pieces
+    assert s0 is None and e1 is None
+    # a point inside each piece is on the kept side of its cut
+    assert path.dot(path.sub((500, 0, 0), e0[0]), e0[1]) > 0
+    assert path.dot(path.sub((1500, 0, 350), s1[0]), s1[1]) > 0

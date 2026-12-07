@@ -117,7 +117,7 @@ class DesignerWindow(forms.WPFWindow):
         label = dict(dsn.PART_LABELS)[self.part]
         self.PartTitle.Text = label
         cur = self.current()
-        self.PartHint.Text = HINTS.get(cur[2] if cur else "ends", u"")
+        self.PartHint.Text = HINTS.get(cur[2] if cur else self.part, u"")
         # target tabs (e.g. Plate & bolts | Post profile)
         self.TargetTabs.Children.Clear()
         if len(self.targets()) > 1:
@@ -466,7 +466,10 @@ class DesignerWindow(forms.WPFWindow):
         c.Children.Clear()
         cur = self.current()
         if not cur:
-            self.draw_ends_diagram()
+            if self.part == "place":
+                self.draw_place_diagram()
+            else:
+                self.draw_ends_diagram()
             return
         if refit or self.view is None:
             self.fit_view()
@@ -654,6 +657,90 @@ class DesignerWindow(forms.WPFWindow):
             self._text(ox + (500 + float(e["extension"])) * k + 10, oy - 8,
                        u"bends down {:g} mm".format(max(100.0, float(e["radius"]) * 1.2)), INK)
         self._text(10, 10, u"PLAN · end of the rail", INK)
+
+    def draw_place_diagram(self):
+        """Two zoomed sections across the stair edge, at the rail and at the
+        fixing, so the offset is readable."""
+        c = self.DrawCanvas
+        self.CanvasInfo.Text = u""
+        W, H = c.ActualWidth, c.ActualHeight
+        if W < 50:
+            return
+        d = self.d
+        out, up = dsn.placement_offset(d)
+        Hr = float(d["height"]) + up
+        tx0, ty0, tx1, ty1 = shapes.bbox(d["top"]["profile"])
+        side = d["posts"]["on"] and d["posts"]["mount"] == "side"
+        drop = float(d["posts"]["drop"]) if side else 0.0
+        xa, xb = -170.0, max(out, 0.0) + 170.0
+        panels = [(u"AT THE RAIL", Hr - 150.0, Hr + 80.0),
+                  (u"AT THE FIXING", min(-drop, 0.0) - 60.0 + up, 120.0 + up)]
+        span = max(zb - za for _, za, zb in panels)
+        k = min((W / 2.0 - 20) / (xb - xa), (H - 40) / span)
+        for i, (label, za, zb) in enumerate(panels):
+            top = 26.0
+            oy = top + zb * k
+            ox = i * W / 2.0 + (W / 2.0 - (xb - xa) * k) / 2.0 - xa * k
+            clip = Media.RectangleGeometry(System_Rect(i * W / 2.0, top, W / 2.0, H - top))
+
+            def P(x, z, oy=oy, ox=ox):
+                return Point(ox + x * k, oy - z * k)
+
+            def poly(pts, fill, w=1.2, clip=clip, P=P):
+                pg = Shapes.Polygon()
+                pc = Media.PointCollection()
+                for x, z in pts:
+                    pc.Add(P(x, z))
+                pg.Points = pc
+                pg.Fill = brush(fill) if fill else None
+                pg.Stroke = brush(INK)
+                pg.StrokeThickness = w
+                pg.Clip = clip
+                c.Children.Add(pg)
+
+            def line(x0, z0, x1, z1, col, w=1.0, clip=clip, P=P):
+                a_, b_ = P(x0, z0), P(x1, z1)
+                l = Shapes.Line()
+                l.X1, l.Y1, l.X2, l.Y2 = a_.X, a_.Y, b_.X, b_.Y
+                l.Stroke = brush(col)
+                l.StrokeThickness = w
+                l.Clip = clip
+                c.Children.Add(l)
+
+            poly([(-170, -1000), (0, -1000), (0, 0), (-170, 0)], "#DADDE0")
+            line(0, za - 50, 0, zb + 50, ACCENT, 1)
+            line(-170, 0, xb, 0, MUTED, 0.8)
+            if d["posts"]["on"]:
+                pw = shapes.size(d["posts"]["profile"])[0]
+                t = float(d["posts"]["plate_t"])
+                plh = shapes.size(d["posts"]["plate"])[1]
+                col = dsn.finish_hex(d["posts"]["finish"])
+                if side:
+                    base = -drop + up
+                    poly([(out - pw / 2 - t, base), (out - pw / 2, base),
+                          (out - pw / 2, base + plh), (out - pw / 2 - t, base + plh)], col)
+                else:
+                    base = -float(d["posts"]["top_offset"]) + up
+                    poly([(out - 60, base), (out + 60, base), (out + 60, base + t),
+                          (out - 60, base + t)], col)
+                    base += t
+                poly([(out - pw / 2, base), (out + pw / 2, base),
+                      (out + pw / 2, Hr - (ty1 - ty0) / 2), (out - pw / 2, Hr - (ty1 - ty0) / 2)],
+                     col)
+            poly([(out + x, Hr - ty1 + y) for x, y in shapes.points(d["top"]["profile"], 8)],
+                 dsn.finish_hex(d["top"]["finish"]), 1.4)
+            self._text(i * W / 2.0 + 10, 6, label, INK)
+            self._text(P(0, 0).X - 172, H - 22, u"stair edge (Revit path)", ACCENT)
+            if i == 0:
+                a_, b_ = P(0, Hr + 45), P(out, Hr + 45)
+                self._line(a_.X, a_.Y, b_.X, b_.Y, INK, 1.4)
+                for q in (a_, b_):
+                    self._line(q.X, q.Y - 5, q.X, q.Y + 5, INK, 1)
+                self._text(max(a_.X, b_.X) + 6, a_.Y - 9,
+                           u"out {:+g} mm".format(round(out, 1)), INK, size=12)
+            else:
+                self._text(P(-170, 0).X + 4, P(0, 0).Y - 18, u"nosing / slab top", MUTED)
+        self._line(W / 2.0, 0, W / 2.0, H, GRID_MAJOR, 1)
 
     # ================================================================ canvas mouse
     def _pos(self, args):
@@ -866,10 +953,14 @@ class DesignerWindow(forms.WPFWindow):
 
     def show_info(self):
         cur = self.current()
+        if not cur and self.part == "place":
+            out, up = dsn.placement_offset(self.d)
+            self.InfoText.Text = u"Out    {:+g} mm\nUp     {:+g} mm".format(round(out, 1), up)
+            return
         if not cur:
             e = self.d["ends"]
-            self.InfoText.Text = u"Ends   {}\nExt.   {:g} mm\nBends  R{:g}".format(
-                e["type"], float(e["extension"]), float(e["radius"]))
+            self.InfoText.Text = u"Ends   {}\nCorner {}\nExt.   {:g} mm\nBends  R{:g}".format(
+                e["type"], e.get("corners", "bend"), float(e["extension"]), float(e["radius"]))
             return
         shape = self.get_shape()
         try:
@@ -950,6 +1041,11 @@ class DesignerWindow(forms.WPFWindow):
             return
         self.result = dsn.clean(self.d)
         self.Close()
+
+
+def System_Rect(x, y, w, h):
+    from System.Windows import Rect
+    return Rect(x, y, max(w, 0), max(h, 0))
 
 
 def System_Cursor_Hand():

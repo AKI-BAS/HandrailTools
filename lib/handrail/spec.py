@@ -539,8 +539,13 @@ def html(d, rows=None, project=None, note=None):
         rows = path.quantities(d, [path.layout(d, path.sample_run(d))])
     pages = 3
 
-    concept = (u"{} · height {} mm above the nosing line. {}.".format(
-        esc(d["name"]), fmt(d["height"]), esc(dsn.summary(d))))
+    out_mm, up_mm = dsn.placement_offset(d)
+    concept = (u"{} · height {} mm above the nosing line. {}. Rail centre {} mm out from the "
+               u"stair edge{}; corners {}.".format(
+                   esc(d["name"]), fmt(d["height"]), esc(dsn.summary(d)), fmt(out_mm),
+                   u", raised {} mm".format(fmt(up_mm)) if up_mm else u"",
+                   u"mitred" if d["ends"].get("corners") == "mitre" else
+                   u"bent R{}".format(fmt(d["ends"]["radius"]))))
     s1 = (u'<section class="sheet"><div class="tag">01 · SYSTEM</div>'
           u'<h1>{}</h1><div class="sub">STAIR RAILING SYSTEM · DESIGN DEVELOPMENT & TECHNICAL '
           u'DETAILS</div><div class="rule"></div>'

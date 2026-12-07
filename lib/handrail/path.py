@@ -185,6 +185,110 @@ def seg_points(s, steps=8):
     return [add(a, add(mul(ex, x), mul(ey, y))) for x, y in pts2]
 
 
+def simplify(points, min_len=150.0):
+    """Remove short jogs Revit puts in a rail path at landings (goosenecks,
+    little vertical steps): a short piece between two longer ones is
+    replaced by the point where those two meet. End pieces are kept."""
+    pts = clean(points)
+    changed = True
+    while changed and len(pts) > 3:
+        changed = False
+        for i in range(1, len(pts) - 2):
+            a, b, c, e = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+            if length(sub(c, b)) >= min_len:
+                continue
+            if length(sub(b, a)) < min_len or length(sub(e, c)) < min_len:
+                continue
+            x = _meet(a, b, c, e)
+            if x is None:
+                continue
+            pts = pts[:i] + [x] + pts[i + 2:]
+            changed = True
+            break
+    return clean(pts)
+
+
+def _meet(a, b, c, e):
+    """Point halfway between the closest points of lines a-b and c-e, if the
+    lines aren't parallel and the point is near b and c."""
+    u, v = sub(b, a), sub(e, c)
+    w = sub(a, c)
+    A, B, C = dot(u, u), dot(u, v), dot(v, v)
+    D, E = dot(u, w), dot(v, w)
+    den = A * C - B * B
+    if den < 1e-9 * A * C:
+        return None
+    s_ = (B * E - C * D) / den
+    t_ = (A * E - B * D) / den
+    p = lerp(add(a, mul(u, s_)), add(c, mul(v, t_)), 0.5)
+    if length(sub(p, b)) > 400 or length(sub(p, c)) > 400:
+        return None
+    return p
+
+
+def offset_plan(points, side, dist, up=0.0):
+    """Move the line sideways (dist mm away from the stair) and up. Corners
+    in plan stay sharp (offset lines meet), vertical pieces follow."""
+    if abs(dist) < 1e-6 and abs(up) < 1e-6:
+        return list(points)
+    n = len(points)
+    seg_out = []
+    for i in range(n - 1):
+        d = plan(sub(points[i + 1], points[i]))
+        if plan_len(d) > 1e-6:
+            u = unit(d)
+            seg_out.append(mul((-u[1], u[0], 0.0), side))
+        else:
+            seg_out.append(None)
+    # vertical pieces borrow a neighbour's direction
+    for i in range(len(seg_out)):
+        if seg_out[i] is None:
+            for j in list(range(i - 1, -1, -1)) + list(range(i + 1, len(seg_out))):
+                if seg_out[j] is not None:
+                    seg_out[i] = seg_out[j]
+                    break
+    out = []
+    for i, p in enumerate(points):
+        a = seg_out[i - 1] if i > 0 else None
+        b = seg_out[i] if i < n - 1 else None
+        if a is None:
+            m = b
+        elif b is None:
+            m = a
+        else:
+            s_ = add(a, b)
+            if plan_len(s_) < 1e-6:
+                m = a
+            else:
+                s_ = unit(s_)
+                c = dot(s_, a)
+                m = mul(s_, 1.0 / max(c, 0.2))
+        m = m or (0.0, 0.0, 0.0)
+        out.append((p[0] + m[0] * dist, p[1] + m[1] * dist, p[2] + up))
+    return out
+
+
+def mitre_pieces(points):
+    """Straight pieces of a polyline with the cut plane at each inner corner:
+    [(a, b, start_cut, end_cut)], a cut being (point, normal) with the normal
+    pointing INTO the piece (keep that side), or None at the free ends."""
+    pts = clean(points)
+    out = []
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        start = end = None
+        if i > 0:
+            u1, u2 = unit(sub(pts[i], pts[i - 1])), unit(sub(b, a))
+            n = unit(add(u1, u2))
+            start = (a, n)
+        if i < len(pts) - 2:
+            u1, u2 = unit(sub(b, a)), unit(sub(pts[i + 2], b))
+            n = unit(add(u1, u2))
+            end = (b, mul(n, -1.0))
+        out.append((a, b, start, end))
+    return out
+
+
 def offset_z(points, dz):
     return [(p[0], p[1], p[2] + dz) for p in points]
 
@@ -251,7 +355,9 @@ def layout(d, run):
     """Everything to build for one run of railing. See module doc."""
     d = dsn.merged(d)
     side = run.get("side", 1)
-    top_line = clean(run["points"])
+    out_mm, up_mm = dsn.placement_offset(d)
+    top_line = offset_plan(simplify(run["points"]), side, out_mm, up_mm)
+    top_line = clean(top_line)
     if len(top_line) < 2:
         raise ValueError("The path needs at least two points.")
     H = float(d["height"])
@@ -267,9 +373,14 @@ def layout(d, run):
 
     ends = run.get("ends", (True, True))
     with_ends = _ends(top_centre, d, side, ends[0], ends[1])
+    mitre = d["ends"].get("corners") == "mitre"
+    if mitre:
+        radius = 0.0
     out = {
         "side": side,
+        "mitre": mitre,
         "top_line": top_line,
+        "top_points": clean(with_ends),
         "nosing": nosing,
         "top": fillet(with_ends, radius),
         "bottom": None,
@@ -286,6 +397,7 @@ def layout(d, run):
         bh = float(d["bottom"]["height"])
         b_line = offset_z(nosing, bh)
         out["bottom"] = fillet(b_line, radius)
+        out["bottom_points"] = clean(b_line)
         bx0, by0, bx1, by1 = shapes.bbox(d["bottom"]["profile"])
         floor_dz = bh + by1
 
@@ -344,6 +456,7 @@ def layout(d, run):
         for k in range(1, n + 1):
             line = offset_z(top_line, top_dz - space * k)
             out["bars"].append(fillet(line, radius))
+            out.setdefault("bars_points", []).append(clean(line))
 
     # -- posts and their plates
     if d["posts"]["on"]:
@@ -360,7 +473,7 @@ def layout(d, run):
             if pp["mount"] == "side":
                 base = add(p_nos, (0.0, 0.0, -float(pp["drop"])))
                 # plate between the post and the stair, facing outward
-                c = add(add(base, mul(o, -(pd_ / 2.0 + t / 2.0))), (0.0, 0.0, plh / 2.0))
+                c = add(add(base, mul(o, -(pw / 2.0 + t / 2.0))), (0.0, 0.0, plh / 2.0))
                 plate = {"centre": c, "x": tang, "y": UP, "n": o, "t": t,
                          "face": add(c, mul(o, t / 2.0))}
             else:
