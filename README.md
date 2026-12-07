@@ -37,6 +37,12 @@ Keep it on a shared path (S:) if the design library should be shared.
     delete it or keep it.
   - *Model lines*: say whether they are the nosing line (rail height is
     added) or the top of the rail, and which side the stair is on.
+- **Edit Path**: select a piece, click: the railing's path appears as model
+  lines (top of the rail, as placed). Drag their ends to change where the
+  rail starts and ends, trim or split them, delete pieces, or draw new lines
+  joined to them. Click **Edit Path** again (with a piece, a path line, or the
+  path lines plus your new lines selected) to rebuild along them. Shift+Click
+  throws the lines away.
 - **Edit Railing**: select any piece, click: the designer opens with that
   railing's design. Change anything, **Update railing** rebuilds it on the
   same path. Several railings selected: all get the new design.
@@ -66,11 +72,11 @@ finish swatches and the section's area and weight.
 | 01 Top rail | Rail profile | Height (nosing to top of rail), material, finish |
 | 02 Infill | Baluster / bar profile | Balusters, horizontal bars or none, max clear gap, number of bars, gap above nosing |
 | 03 Bottom rail | Profile | On/off, height to its centre |
-| 04 Posts & plates | Plate outline + bolts, post profile | Max spacing, side plate on the stringer or base plate on the tread, how far below the nosing, plate thickness |
+| 04 Posts & plates | Plate outline + bolts, post profile | Max spacing; at corners: set back (mm), on the corner or none; on flights: centred on a tread or even spacing; side plate on the stringer or base plate on the tread; drop below the slab and, separately, below the nosing on flights; plate thickness |
 | 05 Wall brackets | Rosette outline + bolts | Max spacing, wall face to rail centre, rail underside to arm, arm Ø, rosette thickness |
 | 06 Bolts | Head shape | Hex, dome, countersunk, star, flower, square, or draw your own; thread size |
 | 07 Ends & bends | | Return to wall, bend down or straight; horizontal extension; corners bent (with radius) or mitred (welded, sharp) |
-| 08 Position | | Move out from the stair edge (− = in), raise or lower the whole railing, and "side posts clear the stair edge" |
+| 08 Position | | Move out from the stair edge (− = in), raise or lower the whole railing, "side posts clear the stair edge", extend (+) or trim (−) the start and the end |
 
 Drawing: start from a preset or **Draw custom**. Click adds a point (it goes
 into the nearest edge), drag moves it, right-click deletes it. Clicking a
@@ -83,6 +89,16 @@ Profile axes: x = across the rail, positive away from the stair; y = up.
 Plate axes: x = along the rail, y = up (base plates: y = away from the stair).
 
 Tube wall is used for weights only; the model is solid so it sweeps reliably.
+
+## Posts at corners and on flights
+Corners are turns in plan and changes of slope (flight to landing). By
+default no post stands on a corner: one is set back 150 mm on each side, so
+the plates land on the slab or stair face instead of floating past a slab
+corner. On flights, posts move to the middle of the nearest tread (read from
+the stair's runs), so side plates land on solid stair rather than a step
+corner; flights get their own drop below the nosing. Snapping can make one
+space up to half a tread longer than the max spacing. Railings placed on
+model lines have no treads, so they keep even spacing.
 
 ## Position next to the stair
 Revit's path for a stair runs along the tread edge. With **Side posts clear

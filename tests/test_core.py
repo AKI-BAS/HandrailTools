@@ -92,3 +92,28 @@ def test_mitre_cuts_face_into_each_piece():
     # a point inside each piece is on the kept side of its cut
     assert path.dot(path.sub((500, 0, 0), e0[0]), e0[1]) > 0
     assert path.dot(path.sub((1500, 0, 350), s1[0]), s1[1]) > 0
+
+
+def test_corner_posts_and_tread_snapping():
+    d = dsn.default()
+    run = path.sample_run(d)
+    line = path.clean(run["points"])
+    st = path.stations(line)
+    corners = st[1:-1]
+    for mode in ("setback", "corner", "none"):
+        d["posts"]["corners"] = mode
+        s = path.post_stations(d, line, st, run["treads"])
+        on = [any(abs(x - c) < 1 for x in s) for c in corners]
+        assert all(on) if mode == "corner" else not any(on)
+    d["posts"]["corners"] = "setback"
+    s = path.post_stations(d, line, st, run["treads"])
+    centres = [t[0] for t in run["treads"]]
+    flight = [x for x in s if st[1] < x < st[2]]
+    assert flight and all(any(abs(x - c) < 1e-6 for c in centres) for x in flight)
+
+
+def test_trim_and_extend_ends():
+    pts = [(0, 0, 0), (1000, 0, 0), (1000, 1000, 0)]
+    out = path.trim_ends(pts, 200, -300)
+    assert out[0] == (-200, 0, 0)
+    assert abs(out[-1][1] - 700) < 1e-6

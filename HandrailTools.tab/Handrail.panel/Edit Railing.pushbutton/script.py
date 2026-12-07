@@ -26,6 +26,7 @@ with revit.Transaction("Edit railing"):
         if rec is None:
             continue
         rec["design"] = design
+        placing.refresh_treads(doc, rec)
         out.append((rec, revit_build.build(doc, rec)))
 for rec, summary in out:
     placing.report(rec, summary, verb=u"updated")

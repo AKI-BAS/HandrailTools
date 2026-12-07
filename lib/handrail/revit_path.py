@@ -116,6 +116,48 @@ def _type_height(doc, railing):
         return None
 
 
+def tread_centres(doc, stairs):
+    """Plan points (mm) in the middle of every tread, from the stair's runs
+    (their walk line starts at the first riser). Empty if Revit won't say."""
+    out = []
+    try:
+        going = stairs.ActualTreadDepth * MM
+    except Exception:
+        return out
+    try:
+        run_ids = list(stairs.GetStairsRuns())
+    except Exception:
+        return out
+    for rid in run_ids:
+        run = doc.GetElement(rid)
+        try:
+            curves = list(run.GetStairsPath())
+            n = int(run.ActualTreadsNumber)
+        except Exception:
+            continue
+        pts = []
+        for c in curves:
+            seg = curve_points(c)
+            pts.extend(seg if not pts else seg[1:])
+        if len(pts) < 2:
+            continue
+        st = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            st.append(st[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+        for k in range(1, n + 1):
+            s = (k - 0.5) * going
+            if s > st[-1]:
+                break
+            for i in range(1, len(pts)):
+                if s <= st[i] or i == len(pts) - 1:
+                    seg = st[i] - st[i - 1]
+                    t = 0.0 if seg < 1e-9 else (s - st[i - 1]) / seg
+                    out.append([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t,
+                                pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t])
+                    break
+    return out
+
+
 def from_railing(doc, railing, height):
     """Runs from an existing Revit railing (its top rail path), moved so the
     top of rail is at 'height' above where the railing's own top rail is
@@ -133,11 +175,13 @@ def from_railing(doc, railing, height):
     except Exception:
         host = None
     centre = element_centre(host) if host is not None else None
+    treads = tread_centres(doc, host) if host is not None and is_stairs(host) else []
     runs = []
     for pts in chain(curves):
         pts = walking_up(path.offset_z(pts, dz))
         side = side_from_centre(pts, centre) if centre else 1
-        runs.append({"points": [list(p) for p in pts], "side": side, "ends": [True, True]})
+        runs.append({"points": [list(p) for p in pts], "side": side, "ends": [True, True],
+                     "treads": treads})
     return runs
 
 
@@ -179,6 +223,7 @@ def from_stairs(doc, stairs, height, which="both"):
     ids = Railing.Create(doc, stairs.Id, rt.Id, RailingPlacementPosition.Treads)
     doc.Regenerate()
     centre = element_centre(stairs)
+    treads = tread_centres(doc, stairs)
     runs = []
     try:
         for rid in ids:
@@ -195,7 +240,7 @@ def from_stairs(doc, stairs, height, which="both"):
                 if which == "right" and side != -1:
                     continue
                 runs.append({"points": [list(p) for p in pts], "side": side,
-                             "ends": [True, True]})
+                             "ends": [True, True], "treads": treads})
     finally:
         for rid in ids:
             try:
@@ -236,3 +281,63 @@ def is_railing(el):
 
 def is_model_line(el):
     return isinstance(el, ModelCurve)
+
+
+# --------------------------------------------------------------------------
+# Edit Path: the railing's path as model lines the user can change
+# --------------------------------------------------------------------------
+PATH_TAG = u"HandrailTools path "
+
+
+def make_path_lines(doc, record):
+    """Model lines along each run's path (as placed, before Position
+    offsets), tagged with the railing id in Comments. Inside a transaction."""
+    from Autodesk.Revit.DB import Line, Plane, SketchPlane, XYZ, BuiltInParameter
+    ids = []
+    for r_i, run in enumerate(record["runs"]):
+        pts = path.clean(run["points"])
+        for a, b in zip(pts, pts[1:]):
+            pa = XYZ(a[0] / MM, a[1] / MM, a[2] / MM)
+            pb = XYZ(b[0] / MM, b[1] / MM, b[2] / MM)
+            d = (pb - pa).Normalize()
+            if abs(d.Z) > 0.999:
+                third = pa + XYZ(1, 0, 0)
+            else:
+                third = pa + XYZ(0, 0, 1)
+            sp = SketchPlane.Create(doc, Plane.CreateByThreePoints(pa, pb, third))
+            mc = doc.Create.NewModelCurve(Line.CreateBound(pa, pb), sp)
+            c = mc.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+            if c is not None:
+                c.Set(u"{}{} run {}".format(PATH_TAG, record["id"], r_i))
+            ids.append(mc.Id)
+    return ids
+
+
+def find_path_lines(doc, rid):
+    from Autodesk.Revit.DB import BuiltInParameter
+    out = []
+    for mc in FilteredElementCollector(doc).OfClass(ModelCurve):
+        c = mc.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
+        txt = c.AsString() if c is not None else None
+        if txt and txt.startswith(u"{}{} ".format(PATH_TAG, rid)):
+            out.append(mc)
+    return out
+
+
+def runs_from_lines(record, lines):
+    """New runs from the (edited) model lines, keeping each old run's side,
+    end settings and treads (matched by nearest old run)."""
+    old = record["runs"]
+    runs = []
+    for pts in chain([l.GeometryCurve for l in lines]):
+        pts = walking_up(pts)
+        if len(pts) < 2:
+            continue
+        mid = pts[len(pts) // 2]
+
+        def dist(run):
+            return min(path.length(path.sub(mid, tuple(p))) for p in run["points"])
+        ref = min(old, key=dist) if old else {"side": 1}
+        runs.append({"points": [list(p) for p in pts], "side": ref.get("side", 1),
+                     "ends": ref.get("ends", [True, True]), "treads": ref.get("treads", [])})
+    return runs

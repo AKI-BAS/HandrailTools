@@ -230,10 +230,22 @@ function layout(d) {
   if (d.bottom.on) { lay.bottom = top.map(p => [p[0], p[1]-H+ +d.bottom.height]); const bb = bbox(d.bottom.profile); floor = +d.bottom.height + bb[3]; }
   let ps = [];
   if (d.posts.on) {
-    ps.push(0); for (let i = 1; i < top.length; i++) { const seg = top[i][0]-top[i-1][0]; const k = Math.max(1, Math.ceil(seg/d.posts.spacing - 1e-6)); for (let j = 1; j <= k; j++) ps.push(top[i-1][0]+seg*j/k); }
-    const pw = size(d.posts.profile)[0], inset = Math.max(50, pw); ps[0] = inset; ps[ps.length-1] = total-inset;
-    ps = [...new Set(ps.map(v => Math.round(v)))].sort((a,b)=>a-b);
-    for (const x of ps) { const z = at(x); const base = d.posts.mount === "side" ? z-H-d.posts.drop : z-H-d.posts.top_offset; lay.posts.push({x, base, top: z-th/2}); }
+    const pw = size(d.posts.profile)[0], inset = Math.max(50, pw), sp = +d.posts.spacing;
+    const mode = d.posts.corners || "setback", sb = +(d.posts.setback ?? 150);
+    let fixed = [Math.min(inset, total/2), Math.max(total-inset, total/2)];
+    for (let i = 1; i < top.length-1; i++) { const s0 = top[i][0];
+      if (mode === "corner") fixed.push(s0);
+      else if (mode === "setback") fixed.push(s0 - Math.min(sb, (s0-top[i-1][0])/2), s0 + Math.min(sb, (top[i+1][0]-s0)/2)); }
+    fixed.sort((a,b)=>a-b);
+    for (let i = 1; i < fixed.length; i++) { const a = fixed[i-1], b = fixed[i], k = b-a > 1 ? Math.max(1, Math.ceil((b-a)/sp - 1e-6)) : 0;
+      ps.push(a); for (let j = 1; j < k; j++) ps.push(a + (b-a)*j/k); }
+    ps.push(fixed[fixed.length-1]);
+    const flight = x => x > top[1][0] && x < top[2][0];
+    const centres = []; for (let k = 1; k < n; k++) centres.push(x1 + (k-1)*g + g/2);
+    if ((d.posts.on_flights || "treads") === "treads") ps = ps.map(x => { if (!flight(x)) return x; const c = centres.reduce((m, c) => Math.abs(c-x) < Math.abs(m-x) ? c : m, centres[0]); return Math.abs(c-x) < sp/2 ? c : x; });
+    ps.sort((a,b)=>a-b); ps = ps.filter((x, i, a) => i === 0 || x - a[i-1] > Math.max(pw*1.5, 60));
+    for (const x of ps) { const z = at(x); const drop = flight(x) ? +(d.posts.drop_flight ?? d.posts.drop) : +d.posts.drop;
+      const base = d.posts.mount === "side" ? z-H-drop : z-H-d.posts.top_offset; lay.posts.push({x, base, top: z-th/2}); }
   }
   if (d.infill.type === "balusters") {
     const bw = size(d.infill.profile)[0], pitch = +d.infill.max_gap + bw;

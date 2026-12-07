@@ -96,7 +96,8 @@ DEFAULT = {
     "bottom": {"on": True, "profile": {"type": "rect", "w": 8, "h": 50, "r": 0},
                "height": 100, "material": "steel", "finish": u"RAL 9016 Traffic white"},
     "posts": {"on": True, "profile": {"type": "circle", "d": 42, "wall": 2.5},
-              "spacing": 1500, "mount": "side", "drop": 200, "top_offset": 0,
+              "spacing": 1500, "mount": "side", "drop": 200, "drop_flight": 200,
+              "top_offset": 0, "corners": "setback", "setback": 150, "on_flights": "treads",
               "plate": {"type": "rect", "w": 100, "h": 160, "r": 8}, "plate_t": 8,
               "bolts": [[-34, -55], [34, -55], [-34, 55], [34, 55]],
               "material": "steel", "finish": u"RAL 6000 Patina green"},
@@ -107,7 +108,7 @@ DEFAULT = {
     "bolts": {"head": "hex", "size": 8, "shape": None, "material": "stainless",
               "finish": u"Brushed stainless"},
     "ends": {"type": "wall_return", "extension": 300, "radius": 100, "corners": "bend"},
-    "place": {"out": 0, "up": 0, "clear_edge": True},
+    "place": {"out": 0, "up": 0, "clear_edge": True, "start": 0, "end": 0},
 }
 
 PART_KEYS = ("top", "infill", "bottom", "posts", "brackets", "bolts", "ends", "place")
@@ -153,7 +154,14 @@ FIELDS = {
         ("spacing", u"Max spacing (mm)", "num", (300, 4000)),
         ("mount", u"Fixing", "choice", [("side", u"Side plate on stair stringer"),
                                          ("top", u"Base plate on tread / floor")]),
-        ("drop", u"Side: post below nosing (mm)", "num", (0, 800)),
+        ("corners", u"At corners", "choice", [("setback", u"Set back from the corner"),
+                                               ("corner", u"On the corner"),
+                                               ("none", u"No post at corners")]),
+        ("setback", u"Set back from corners (mm)", "num", (0, 1000)),
+        ("on_flights", u"On flights", "choice", [("treads", u"Centred on a tread"),
+                                                  ("spacing", u"Even spacing only")]),
+        ("drop", u"Side: post below the landing / slab (mm)", "num", (0, 800)),
+        ("drop_flight", u"Side: post below the nosing on flights (mm)", "num", (0, 800)),
         ("top_offset", u"Top: base below nosing line (mm)", "num", (0, 400)),
         ("plate_t", u"Plate thickness (mm)", "num", (2, 40)),
         ("material", u"Material", "material", None),
@@ -189,6 +197,8 @@ FIELDS = {
         ("up", u"Raise the whole railing (mm, − = lower)", "num", (-500, 500)),
         ("clear_edge", u"Side posts clear the stair edge (adds plate + half post)", "bool",
          None),
+        ("start", u"Start: extend (mm, − = trim)", "num", (-5000, 2000)),
+        ("end", u"End: extend (mm, − = trim)", "num", (-5000, 2000)),
     ],
 }
 

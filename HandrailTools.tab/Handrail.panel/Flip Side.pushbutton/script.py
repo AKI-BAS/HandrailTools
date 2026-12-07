@@ -20,6 +20,7 @@ with revit.Transaction("Flip railing side"):
             continue
         for run in rec["runs"]:
             run["side"] = -int(run.get("side", 1))
+        placing.refresh_treads(doc, rec)
         out.append((rec, revit_build.build(doc, rec)))
 for rec, summary in out:
     placing.report(rec, summary, verb=u"flipped")

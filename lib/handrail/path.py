@@ -351,13 +351,122 @@ def _ends(points, d, side, starts=True, ends=True):
     return pts
 
 
+def is_flight(points, i, slope=0.1):
+    """Is piece i of the line sloping (a flight) rather than level (a landing)?"""
+    a, b = points[i], points[i + 1]
+    h = plan_len(sub(b, a))
+    return h > 1e-6 and abs(b[2] - a[2]) / h > slope
+
+
+def project_station(points, st, xy):
+    """Plan distance along the line of the point nearest to xy (plan)."""
+    best, best_s = None, 0.0
+    for i in range(len(points) - 1):
+        a, b = points[i], points[i + 1]
+        d = (b[0] - a[0], b[1] - a[1])
+        L2 = d[0] * d[0] + d[1] * d[1]
+        if L2 < 1e-9:
+            continue
+        t = max(0.0, min(1.0, ((xy[0] - a[0]) * d[0] + (xy[1] - a[1]) * d[1]) / L2))
+        q = (a[0] + d[0] * t, a[1] + d[1] * t)
+        dist = math.hypot(xy[0] - q[0], xy[1] - q[1])
+        if best is None or dist < best:
+            best, best_s = dist, st[i] + (st[i + 1] - st[i]) * t
+    return best_s, best
+
+
+def post_stations(d, line, st, treads=None):
+    """Where posts go, as plan distances along the line.
+
+    Fixed posts first: near each end, and at every corner (a turn in plan or
+    a change of slope, e.g. flight to landing) as the design says: on the
+    corner, set back along both sides, or none. Between fixed posts, equal
+    spaces no longer than the max spacing. On flights, posts then move to
+    the middle of the nearest tread when the stair's treads are known, so
+    the side plates land on solid stair, not on a step corner."""
+    pp = d["posts"]
+    total = st[-1]
+    spacing = float(pp["spacing"])
+    post_w = shapes.size(pp["profile"])[0]
+    inset = max(50.0, post_w)
+    fixed = [min(inset, total / 2.0), max(total - inset, total / 2.0)]
+    mode = pp.get("corners", "setback")
+    sb = float(pp.get("setback", 150))
+    for i in range(1, len(line) - 1):
+        s0 = st[i]
+        if mode == "corner":
+            fixed.append(s0)
+        elif mode == "setback":
+            before = s0 - min(sb, (s0 - st[i - 1]) / 2.0)
+            after = s0 + min(sb, (st[i + 1] - s0) / 2.0)
+            fixed.extend([before, after])
+    fixed = sorted(f for f in fixed if 0.0 <= f <= total)
+    out = []
+    for a, b in zip(fixed, fixed[1:]):
+        n = even(None, b - a, spacing) if b - a > 1.0 else 0
+        out.append(a)
+        for k in range(1, n):
+            out.append(a + (b - a) * k / float(n))
+    out.append(fixed[-1])
+    # snap posts on flights to tread centres
+    if treads and pp.get("on_flights", "treads") == "treads":
+        centres = []
+        for xy in treads:
+            s_, dist = project_station(line, st, xy)
+            if dist is not None and dist < 3000:
+                centres.append(s_)
+        centres.sort()
+        snapped = []
+        for s_ in out:
+            p, i = point_at(line, st, s_)
+            on_corner = any(abs(s_ - c_) < 1.0 for c_ in st[1:-1])
+            if centres and is_flight(line, i) and not on_corner:
+                c = min(centres, key=lambda c_: abs(c_ - s_))
+                # only within the same flight
+                pc, ic = point_at(line, st, c)
+                if ic == i and abs(c - s_) < spacing / 2.0:
+                    s_ = c
+            snapped.append(s_)
+        out = snapped
+    # drop posts that ended up on top of each other
+    clean_ = []
+    for s_ in sorted(out):
+        if not clean_ or s_ - clean_[-1] > max(post_w * 1.5, 60.0):
+            clean_.append(s_)
+    return clean_
+
+
+def trim_ends(points, start, end):
+    """Extend (+) or trim (−) the line at its start and end, along the first
+    and last pieces."""
+    pts = list(points)
+
+    def at_start(pts, mm):
+        if mm >= 0:
+            u = unit(sub(pts[0], pts[1]))
+            return [add(pts[0], mul(u, mm))] + pts[1:]
+        mm = -mm
+        while len(pts) > 2 and length(sub(pts[1], pts[0])) <= mm:
+            mm -= length(sub(pts[1], pts[0]))
+            pts = pts[1:]
+        L = length(sub(pts[1], pts[0]))
+        return [lerp(pts[0], pts[1], min(mm / L, 0.95))] + pts[1:]
+
+    if abs(start) > 0.01:
+        pts = at_start(pts, float(start))
+    if abs(end) > 0.01:
+        pts = list(reversed(at_start(list(reversed(pts)), float(end))))
+    return pts
+
+
 def layout(d, run):
     """Everything to build for one run of railing. See module doc."""
     d = dsn.merged(d)
     side = run.get("side", 1)
     out_mm, up_mm = dsn.placement_offset(d)
     top_line = offset_plan(simplify(run["points"]), side, out_mm, up_mm)
-    top_line = clean(top_line)
+    top_line = clean(trim_ends(top_line, float(d["place"].get("start", 0)),
+                               float(d["place"].get("end", 0))))
     if len(top_line) < 2:
         raise ValueError("The path needs at least two points.")
     H = float(d["height"])
@@ -405,20 +514,7 @@ def layout(d, run):
     post_w = shapes.size(d["posts"]["profile"])[0] if d["posts"]["on"] else 0.0
     post_s = []
     if d["posts"]["on"]:
-        corners = st[:]                          # every point is a post
-        post_s = [corners[0]]
-        for i in range(1, len(corners)):
-            seg = corners[i] - corners[i - 1]
-            if seg < 1.0:
-                continue
-            n = even(None, seg, float(d["posts"]["spacing"]))
-            for k in range(1, n + 1):
-                post_s.append(corners[i - 1] + seg * k / n)
-        # keep the end posts a little in from the ends
-        inset = max(50.0, post_w)
-        post_s[0] = min(inset, total / 2.0)
-        post_s[-1] = max(total - inset, total / 2.0)
-        post_s = sorted(set(round(s, 3) for s in post_s))
+        post_s = post_stations(d, top_line, st, run.get("treads"))
 
     # -- infill
     kind = d["infill"]["type"]
@@ -471,7 +567,8 @@ def layout(d, run):
             tang = unit(plan(sub(top_line[i + 1], top_line[i])))
             top = add(p_top, (0.0, 0.0, -(ty1 - ty0) * 0.5))   # into the rail
             if pp["mount"] == "side":
-                base = add(p_nos, (0.0, 0.0, -float(pp["drop"])))
+                drop = float(pp["drop_flight"]) if is_flight(top_line, i) else float(pp["drop"])
+                base = add(p_nos, (0.0, 0.0, -drop))
                 # plate between the post and the stair, facing outward
                 c = add(add(base, mul(o, -(pw / 2.0 + t / 2.0))), (0.0, 0.0, plh / 2.0))
                 plate = {"centre": c, "x": tang, "y": UP, "n": o, "t": t,
@@ -621,4 +718,5 @@ def sample_run(d, stair=None):
     steps.append((x_top, n * r))
     steps.append((x_top + L, n * r))
     _ = slope
-    return {"points": pts, "side": -1, "ends": (True, True), "steps": steps}
+    treads = [[x_first + (k - 1) * g + g / 2.0, 0.0] for k in range(1, n)]
+    return {"points": pts, "side": -1, "ends": (True, True), "steps": steps, "treads": treads}

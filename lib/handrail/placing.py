@@ -195,3 +195,26 @@ def report(rec, summary, verb=u"placed"):
         out.print_md(u"- **Not built:** " + f)
     for line in revit_params.describe(summary.get("params", {})):
         out.print_md(u"- " + line)
+
+
+def refresh_treads(doc, rec):
+    """Railings placed before tread snapping existed: read the treads from
+    the stair they were placed on (source 'stairs <id>' / 'railing <id>')."""
+    if any(r.get("treads") for r in rec.get("runs", [])):
+        return
+    src = rec.get("source", u"")
+    try:
+        kind, num = src.split(u" ")
+        el = doc.GetElement(ElementId(int(num)))
+    except Exception:
+        return
+    if el is not None and kind == u"railing":
+        try:
+            el = doc.GetElement(el.HostId) if el.HasHost else None
+        except Exception:
+            el = None
+    if el is None or not revit_path.is_stairs(el):
+        return
+    treads = revit_path.tread_centres(doc, el)
+    for r in rec["runs"]:
+        r["treads"] = treads
