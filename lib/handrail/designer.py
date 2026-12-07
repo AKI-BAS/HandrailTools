@@ -465,6 +465,7 @@ class DesignerWindow(forms.WPFWindow):
         c = self.DrawCanvas
         c.Children.Clear()
         cur = self.current()
+        self.HelpText.Visibility = Visibility.Visible if cur else Visibility.Collapsed
         if not cur:
             if self.part == "place":
                 self.draw_place_diagram()
@@ -730,7 +731,6 @@ class DesignerWindow(forms.WPFWindow):
             poly([(out + x, Hr - ty1 + y) for x, y in shapes.points(d["top"]["profile"], 8)],
                  dsn.finish_hex(d["top"]["finish"]), 1.4)
             self._text(i * W / 2.0 + 10, 6, label, INK)
-            self._text(P(0, 0).X - 172, H - 22, u"stair edge (Revit path)", ACCENT)
             if i == 0:
                 a_, b_ = P(0, Hr + 45), P(out, Hr + 45)
                 self._line(a_.X, a_.Y, b_.X, b_.Y, INK, 1.4)
@@ -741,6 +741,7 @@ class DesignerWindow(forms.WPFWindow):
             else:
                 self._text(P(-170, 0).X + 4, P(0, 0).Y - 18, u"nosing / slab top", MUTED)
         self._line(W / 2.0, 0, W / 2.0, H, GRID_MAJOR, 1)
+        self._text(W / 2.0 - 280, H - 22, u"orange line = stair edge (Revit path)", ACCENT)
 
     # ================================================================ canvas mouse
     def _pos(self, args):
@@ -937,7 +938,8 @@ class DesignerWindow(forms.WPFWindow):
         q = path.quantities(d, [lay])
         kg = sum(r["kg"] for r in q)
         n_pieces = sum(r["qty"] for r in q if r["part"] != u"Bolt")
-        self._text(W - 230, 4, u"{} pieces · {:.0f} kg / flight".format(n_pieces, kg), INK, c)
+        self.ElevLabel.Text = u"[ ELEVATION · TYPICAL FLIGHT · {} PIECES · {:.0f} KG ]".format(
+            n_pieces, kg)
 
     # ================================================================ refresh
     def refresh(self, refit=False):

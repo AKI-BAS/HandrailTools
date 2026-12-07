@@ -180,15 +180,15 @@
                         <Canvas x:Name="DrawCanvas" Background="#F4F4F5" ClipToBounds="True" Cursor="Cross"/>
                         <TextBlock x:Name="CanvasInfo" Style="{StaticResource Mono}" Margin="10,8"
                                    HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
-                        <TextBlock Style="{StaticResource Mono}" Margin="10,8" Foreground="{StaticResource Muted}"
+                        <TextBlock x:Name="HelpText" Style="{StaticResource Mono}" Margin="10,8" Foreground="{StaticResource Muted}"
                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"
                                    Text="click: add · drag: move · right-click: delete"/>
                     </Grid>
                 </Border>
                 <Grid Grid.Row="3" Margin="0,12,0,0">
-                    <TextBlock Style="{StaticResource Label}" Margin="0" Text="[ ELEVATION · TYPICAL FLIGHT ]"
+                    <TextBlock x:Name="ElevLabel" Style="{StaticResource Label}" Margin="0" Text="[ ELEVATION · TYPICAL FLIGHT ]"
                                VerticalAlignment="Top"/>
-                    <Canvas x:Name="ElevCanvas" ClipToBounds="True" Margin="0,18,0,0"/>
+                    <Canvas x:Name="ElevCanvas" ClipToBounds="True" Margin="0,22,0,0"/>
                 </Grid>
             </Grid>
 
